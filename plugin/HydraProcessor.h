@@ -62,6 +62,10 @@ public:
     // ... 4 = E) of the instrument over its MIDI input. Returns an error message,
     // or an empty string once the upload is under way (see statusText()).
     juce::String loadBank(const juce::File& file, int bank);
+    // Writes the patches the instrument holds in a bank (0 = A ... 4 = E) to a
+    // .hydra file (blank slots are left out). Returns an error message, or an
+    // empty string once the file is written.
+    juce::String saveBank(const juce::File& file, int bank) const;
     // The instrument's patches and the current one (see Emulator::readPatches),
     // and selecting one by program change.
     bool readPatches(hydra::Emulator::Patches& out, std::uint64_t& generation) const;

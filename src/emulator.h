@@ -111,6 +111,10 @@ public:
         std::string currentName;
     };
     bool readPatches(Patches& out, std::uint64_t& generation) const;
+    // The patches of one bank (0 = A ... 4 = E) with their full bodies, as the
+    // instrument holds them (blank slots left out), for saving a .hydra bank.
+    // Taken from the same 100 ms capture; false before the first capture.
+    bool readBank(int bank, std::vector<Patch>& out) const;
     // Selects a stored patch (bank 0 = A ... 4 = E, slot 0-127) over the MIDI input
     // like a host would: bank select LSB, then a program change (channel 1). The
     // instrument must have program change reception on (the plugin's default).
@@ -185,6 +189,7 @@ private:
     // Patch list capture, and MIDI queued by other threads.
     mutable std::mutex patchesMutex_;
     std::unique_ptr<Patches> patches_, patchesScratch_;
+    std::vector<std::uint8_t> bankBodies_;  // all 640 bodies, guarded by patchesMutex_
     std::uint64_t patchesGeneration_ = 0, nextPatchesTick_ = 0;
     std::mutex controlMidiMutex_;
     std::vector<std::uint8_t> controlMidi_;

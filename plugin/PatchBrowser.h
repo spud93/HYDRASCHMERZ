@@ -33,6 +33,7 @@ private:
     void showBank(int bank);
     void markCurrent();
     void chooseBank();
+    void chooseSaveFile();
     static juce::String slotName(int bank, int slot);
 
     HydraProcessor& processor_;
@@ -44,6 +45,6 @@ private:
     juce::Label current_;
     std::array<juce::TextButton, Patches::kBanks> bankButtons_;
     juce::ListBox list_;
-    juce::TextButton loadBank_{"Load bank..."};
+    juce::TextButton loadBank_{"Load bank..."}, saveBank_{"Save bank..."};
     std::unique_ptr<juce::FileChooser> chooser_;
 };

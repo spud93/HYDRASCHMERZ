@@ -281,6 +281,23 @@ bool Emulator::readPanel(FrontPanel::Lights& out, std::uint64_t& generation) con
     return true;
 }
 
+bool Emulator::readBank(int bank, std::vector<Patch>& out) const {
+    out.clear();
+    if (bank < 0 || bank >= Patches::kBanks)
+        return false;
+    const std::lock_guard lock(patchesMutex_);
+    if (bankBodies_.empty())
+        return false;
+    for (int slot = 0; slot < Patches::kSlots; ++slot) {
+        const std::uint8_t* body = bankBodies_.data() + static_cast<std::size_t>(bank * Patches::kSlots + slot) * kPatchBytes;
+        std::string name = patchName(body);
+        if (name.empty())
+            continue;  // blank slot
+        out.push_back(Patch{slot, std::move(name), std::vector<std::uint8_t>(body, body + kPatchBytes)});
+    }
+    return true;
+}
+
 bool Emulator::readPatches(Patches& out, std::uint64_t& generation) const {
     const std::lock_guard lock(patchesMutex_);
     if (!patches_ || generation == patchesGeneration_)
@@ -348,6 +365,12 @@ void Emulator::capturePatches() {
     const std::uint8_t* current = machine_->memory().hostPtr(kCurrentPatch, kPatchBytes);
     if (!cache || !current)
         return;
+    {
+        const std::size_t cacheBytes = static_cast<std::size_t>(kPatchBytes) * Patches::kBanks * Patches::kSlots;
+        const std::lock_guard lock(patchesMutex_);
+        if (bankBodies_.size() != cacheBytes || std::memcmp(bankBodies_.data(), cache, cacheBytes) != 0)
+            bankBodies_.assign(cache, cache + cacheBytes);
+    }
     if (!patchesScratch_)
         patchesScratch_ = std::make_unique<Patches>();
     Patches& p = *patchesScratch_;

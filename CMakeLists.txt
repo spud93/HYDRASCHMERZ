@@ -81,6 +81,14 @@ add_executable(emurun tools/emurun.cpp)
 target_link_libraries(emurun PRIVATE hydra_core)
 target_compile_options(emurun PRIVATE -Wall -Wextra)
 
+add_executable(banksavetest tools/banksavetest.cpp)
+target_link_libraries(banksavetest PRIVATE hydra_core)
+target_compile_options(banksavetest PRIVATE -Wall -Wextra)
+
+add_executable(patchbanktest tools/patchbanktest.cpp)
+target_link_libraries(patchbanktest PRIVATE hydra_core)
+target_compile_options(patchbanktest PRIVATE -Wall -Wextra)
+
 # The plugin (needs JUCE in external/JUCE: scripts/fetch-deps.sh).
 option(HYDRA_BUILD_PLUGIN "Build the VST3/LV2/standalone plugin" ON)
 if (HYDRA_BUILD_PLUGIN AND EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/external/JUCE/CMakeLists.txt)

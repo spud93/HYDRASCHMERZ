@@ -32,6 +32,9 @@ PatchBrowser::PatchBrowser(HydraProcessor& processor) : processor_(processor) {
     loadBank_.setTooltip("Send the patches of a .hydra bank (or a .patch) to the shown bank of the instrument");
     loadBank_.onClick = [this] { chooseBank(); };
     addAndMakeVisible(loadBank_);
+    saveBank_.setTooltip("Save the patches in the shown bank to a .hydra file");
+    saveBank_.onClick = [this] { chooseSaveFile(); };
+    addAndMakeVisible(saveBank_);
     timerCallback();
     startTimerHz(10);
 }
@@ -49,7 +52,9 @@ void PatchBrowser::resized() {
     for (auto& button : bankButtons_)
         button.setBounds(banks.removeFromLeft(width));
     area.removeFromTop(6);
-    loadBank_.setBounds(area.removeFromBottom(26));
+    auto buttons = area.removeFromBottom(26);
+    loadBank_.setBounds(buttons.removeFromLeft(buttons.getWidth() / 2).withTrimmedRight(3));
+    saveBank_.setBounds(buttons.withTrimmedLeft(3));
     area.removeFromBottom(6);
     list_.setBounds(area);
 }
@@ -114,6 +119,25 @@ void PatchBrowser::timerCallback() {
     list_.updateContent();
     markCurrent();
     list_.repaint();
+}
+
+void PatchBrowser::chooseSaveFile() {
+    const int bank = bank_;
+    const juce::String bankName = juce::String::charToString(static_cast<juce::juce_wchar>('A' + bank));
+    chooser_ = std::make_unique<juce::FileChooser>(
+        "Save bank " + bankName, juce::File::getSpecialLocation(juce::File::userDocumentsDirectory).getChildFile("Bank " + bankName + ".hydra"),
+        "*.hydra");
+    chooser_->launchAsync(juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles |
+                              juce::FileBrowserComponent::warnAboutOverwriting,
+                          [this, bank](const juce::FileChooser& chooser) {
+                              juce::File file = chooser.getResult();
+                              if (file == juce::File())
+                                  return;  // cancelled
+                              file = file.withFileExtension("hydra");
+                              const juce::String error = processor_.saveBank(file, bank);
+                              if (error.isNotEmpty())
+                                  juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::WarningIcon, "Save bank", error);
+                          });
 }
 
 void PatchBrowser::chooseBank() {

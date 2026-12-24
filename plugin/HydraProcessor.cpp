@@ -310,6 +310,23 @@ juce::String HydraProcessor::loadBank(const juce::File& file, int bank) {
     return {};
 }
 
+juce::String HydraProcessor::saveBank(const juce::File& file, int bank) const {
+    std::vector<hydra::Patch> patches;
+    {
+        const std::lock_guard life(lifeMutex_);
+        if (!emulator_ || !emulator_->readBank(bank, patches))
+            return "The instrument is not ready yet";
+    }
+    if (patches.empty())
+        return "Bank " + juce::String::charToString(static_cast<juce::juce_wchar>('A' + bank)) + " has no patches to save";
+    try {
+        hydra::savePatches(file.getFullPathName().toStdString(), patches);
+    } catch (const std::exception& e) {
+        return "Cannot save " + file.getFileName() + ": " + e.what();
+    }
+    return {};
+}
+
 bool HydraProcessor::readPatches(hydra::Emulator::Patches& out, std::uint64_t& generation) const {
     const std::lock_guard life(lifeMutex_);
     return emulator_ && emulator_->readPatches(out, generation);
