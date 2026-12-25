@@ -302,6 +302,10 @@ void PanelView::timerCallback() {
         const float reach = kRingRadius + 10;
         mark(juce::Rectangle<float>(2 * reach, 2 * reach).withCentre(encoderCentre(e)));
     }
+    if (first || lights_->patchRing != shown_->patchRing) {
+        shown_->patchRing = lights_->patchRing;
+        mark(juce::Rectangle<float>(2 * (kDataRadius + 28), 2 * (kDataRadius + 28)).withCentre({kDataX, kDataY}));
+    }
     for (int row = 0; row < hydra::FrontPanel::kPadRows; ++row)
         for (int column = 0; column < hydra::FrontPanel::kPadColumns; ++column) {
             const auto i = static_cast<std::size_t>(row * hydra::FrontPanel::kPadColumns + column);
@@ -581,7 +585,8 @@ void PanelView::paintButtons(juce::Graphics& g) {
         const bool held = (active_.kind == Target::Kind::Button && &kButtons[active_.index] == &b) ||
                           (b.id == kShiftButton && (shiftLatched_ || shiftForGesture_ || shiftKeyHeld_));
         const float level = b.led >= 0 ? lights_->buttons[static_cast<std::size_t>(b.led)] : 0.0f;
-        const bool lit = level > 0.01f || (b.id == kShiftButton && held);
+        // the firmware backlights an unlit key at about 0.2 and drives a lit one up to 1.0
+        const bool lit = level > 0.5f || (b.id == kShiftButton && held);
         const bool macro = b.id >= 33 && b.id <= 40, white = isWhiteLegend(b.id);
         const juce::Colour ink = white ? (lit ? juce::Colours::white : juce::Colour(0xffd9dadb)) : (lit ? juce::Colour(0xffffd796) : kOrange);
         const juce::Colour glow = white ? juce::Colour(0xffe1eeff) : juce::Colour(0xffff6b1e);
@@ -675,16 +680,24 @@ void PanelView::paintBigKnob(juce::Graphics& g) {
     // The PATCH knob: glowing blue collar, a fluted skirt that turns with the knob, a bright rim and a brushed face.
     const juce::Point<float> c(kDataX, kDataY);
     const float R = kDataRadius;
-    for (int i = 5; i > 0; --i) {
-        g.setColour(juce::Colour(0xff2450ff).withAlpha(0.06f));
-        g.fillEllipse(juce::Rectangle<float>(2 * (R + 4.0f * static_cast<float>(i)), 2 * (R + 4.0f * static_cast<float>(i))).withCentre(c));
+    // The ring takes the patch's colour from the firmware (a dark ring if it sends none): its hue at full level.
+    const int peak = std::max({static_cast<int>(lights_->patchRing >> 16 & 0xFF), static_cast<int>(lights_->patchRing >> 8 & 0xFF), static_cast<int>(lights_->patchRing & 0xFF)});
+    const juce::Colour ring = peak == 0 ? juce::Colour(0xff2a2f38)
+                                        : juce::Colour(static_cast<std::uint8_t>((lights_->patchRing >> 16 & 0xFF) * 255 / peak), static_cast<std::uint8_t>((lights_->patchRing >> 8 & 0xFF) * 255 / peak),
+                                                       static_cast<std::uint8_t>((lights_->patchRing & 0xFF) * 255 / peak));
+    const juce::Colour white = juce::Colours::white;
+    if (peak != 0) {  // a soft halo, fading out over 26 px
+        juce::ColourGradient halo(ring.withAlpha(0.0f), c, ring.withAlpha(0.0f), c.translated(R + 26, 0), true);
+        halo.addColour(R / (R + 26), ring.withAlpha(0.4f));
+        g.setGradientFill(halo);
+        g.fillEllipse(juce::Rectangle<float>(2 * (R + 26), 2 * (R + 26)).withCentre(c));
     }
-    juce::ColourGradient collar(juce::Colour(0xff04070d), c, juce::Colour(0xff1737c8), c.translated(R, 0), true);
+    juce::ColourGradient collar(juce::Colour(0xff04070d), c, ring.darker(0.45f), c.translated(R, 0), true);
     collar.addColour(0.77, juce::Colour(0xff04070d));
-    collar.addColour(0.81, juce::Colour(0xff2e9dff));
-    collar.addColour(0.88, juce::Colour(0xff5cc0ff));
-    collar.addColour(0.94, juce::Colour(0xff48b0ff));
-    collar.addColour(0.975, juce::Colour(0xff1f6cf0));
+    collar.addColour(0.81, ring.interpolatedWith(white, 0.1f));
+    collar.addColour(0.88, ring.interpolatedWith(white, 0.35f));
+    collar.addColour(0.94, ring.interpolatedWith(white, 0.2f));
+    collar.addColour(0.975, ring.darker(0.15f));
     g.setGradientFill(collar);
     g.fillEllipse(juce::Rectangle<float>(2 * R, 2 * R).withCentre(c));
     g.setColour(juce::Colour(0xff07090d));

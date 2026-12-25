@@ -66,6 +66,27 @@ int main(int argc, char** argv) {
     std::printf("status: %s\n", plugin.statusText().toRawUTF8());
     std::printf("pacing: %s\n", plugin.pacingText().toRawUTF8());
 
+    if (const char* press = std::getenv("PRESS")) {  // e.g. PRESS=26,28: press those buttons, then list the lit button LEDs
+        const auto lit = [&](const char* when) {
+            hydra::FrontPanel::Lights lights;
+            std::uint64_t generation = 0;
+            plugin.readPanel(lights, generation);
+            std::printf("%s lit LEDs:", when);
+            for (std::size_t i = 0; i < lights.buttons.size(); ++i)
+                if (lights.buttons[i] > 0.01f)
+                    std::printf(" %zu=%.2f", i, static_cast<double>(lights.buttons[i]));
+            std::printf("\n");
+        };
+        lit("before");
+        for (const juce::String& id : juce::StringArray::fromTokens(press, ",", "")) {
+            plugin.panelInput({hydra::Emulator::PanelInput::Kind::Button, id.getIntValue(), 1, 0, 0});
+            plugin.panelInput({hydra::Emulator::PanelInput::Kind::Button, id.getIntValue(), 0, 0, 150});
+            pump(1500);
+            lit(("after " + id).toRawUTF8());
+        }
+        save(*editor, prefix + "-pressed.png");
+        return 0;
+    }
     if (std::getenv("NO_UI")) {  // is the editor's painting what disturbs the emulator?
         editor.reset();
         plugin.editorBeingDeleted(nullptr);
