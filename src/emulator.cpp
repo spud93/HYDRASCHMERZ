@@ -373,6 +373,10 @@ void Emulator::applyPanelInput() {
         case PanelInput::Kind::Pad:
             panel.setPad(in.index / FrontPanel::kPadColumns, in.index % FrontPanel::kPadColumns, in.value);
             break;
+        case PanelInput::Kind::Analog:
+            if (in.index >= 0 && in.index < 144)
+                panel.setPanelAdc(in.index, static_cast<std::uint16_t>(std::clamp(in.amount, 0, 4095)));
+            break;
         }
     }
 }

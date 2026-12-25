@@ -435,6 +435,33 @@ int main(int argc, char** argv) {
         phase("playing a 4-quarter loop at 120 bpm", 120, true, true, 10);
     }
 
+    if (mode == "pedal") {  // a sustain pedal on the keyboard arrives as CC 64: a released note should go on sounding while it is down
+        const auto level = [&](double from, double to) {
+            float peak = 0;
+            for (auto i = static_cast<std::int64_t>(from * rate); i < static_cast<std::int64_t>(to * rate) && i < static_cast<std::int64_t>(rig.out.size()); ++i)
+                peak = std::max(peak, rig.out[static_cast<std::size_t>(i)]);
+            return static_cast<double>(peak);
+        };
+        for (const bool pedal : {false, true}) {
+            const std::int64_t start = rig.position;
+            const double t0 = static_cast<double>(start) / rate;
+            rig.run(4.0, [&](std::int64_t blockStart, int frames, juce::MidiBuffer& midi) {
+                const auto at = [&](double seconds) { return blockStart <= start + static_cast<std::int64_t>(seconds * rate) && start + static_cast<std::int64_t>(seconds * rate) < blockStart + frames; };
+                const auto off = [&](double seconds) { return static_cast<int>(start + static_cast<std::int64_t>(seconds * rate) - blockStart); };
+                if (pedal && at(0.2))
+                    midi.addEvent(juce::MidiMessage::controllerEvent(1, 64, 127), off(0.2));
+                if (at(0.5))
+                    midi.addEvent(juce::MidiMessage::noteOn(1, 60, (juce::uint8)100), off(0.5));
+                if (at(1.5))
+                    midi.addEvent(juce::MidiMessage::noteOff(1, 60), off(1.5));
+                if (pedal && at(3.0))
+                    midi.addEvent(juce::MidiMessage::controllerEvent(1, 64, 0), off(3.0));
+            });
+            std::printf("%s: level while the key is down (1.0-1.4 s) %.3f; 1 s after the key is let go (2.5-2.9 s) %.3f; after the pedal is let go (3.6-3.9 s) %.3f\n",
+                        pedal ? "with the pedal down  " : "without the pedal   ", level(t0 + 1.0, t0 + 1.4), level(t0 + 2.5, t0 + 2.9), level(t0 + 3.6, t0 + 3.9));
+        }
+    }
+
     if (mode == "menu") {  // MENU="b27,e1,e1,b44": press button 27, turn the data encoder, ...; a picture of the main display after each
         const juce::File folder(std::getenv("OUT") ? std::getenv("OUT") : "/tmp");
         int n = 0;
@@ -466,6 +493,13 @@ int main(int argc, char** argv) {
             if (step[0] == 'b') {
                 plugin.panelInput({hydra::Emulator::PanelInput::Kind::Button, value, 1, 0, 0});
                 plugin.panelInput({hydra::Emulator::PanelInput::Kind::Button, value, 0, 0, 150});
+            } else if (step[0] == 'a') {  // a<input>: drive that panel ADC input (channel * 8 + mux) to full for a moment
+                plugin.panelInput({hydra::Emulator::PanelInput::Kind::Analog, value, 4000, 0, 0});
+                rig.run(1.0);
+                shot("a" + juce::String(value) + " at 4000");
+                plugin.panelInput({hydra::Emulator::PanelInput::Kind::Analog, value, 2048, 0, 0});
+                rig.run(0.5);
+                continue;
             } else if (step[0] == 'k') {  // k<encoder>:<detents>
                 plugin.panelInput({hydra::Emulator::PanelInput::Kind::Encoder, step.substring(1).upToFirstOccurrenceOf(":", false, false).getIntValue(), step.fromFirstOccurrenceOf(":", false, false).getIntValue(), 0, 0});
             } else

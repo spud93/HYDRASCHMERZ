@@ -98,9 +98,9 @@ public:
 
     // Front panel input, from any thread; applied between run chunks.
     struct PanelInput {
-        enum class Kind { Button, DataEncoder, Encoder, Knob, ArpSwitch, Pad } kind;
-        int index = 0;      // button id, encoder, knob, switch, pad row * 8 + column
-        int amount = 0;     // button: 1 down / 0 up; encoders: detents; switch position
+        enum class Kind { Button, DataEncoder, Encoder, Knob, ArpSwitch, Pad, Analog } kind;
+        int index = 0;      // button id, encoder, knob, switch, pad row * 8 + column; analog: the panel ADC input, channel * 8 + mux
+        int amount = 0;     // button: 1 down / 0 up; encoders: detents; switch position; analog: the 12-bit reading
         float value = 0;    // knob position, pad pressure (0..1)
         int delayMs = 0;    // button: apply this much later (emulated time)
     };
