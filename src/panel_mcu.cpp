@@ -97,7 +97,7 @@ PanelMcu::PanelMcu(const FirmwareSection& code) {
     spi_[1] = &add<stm32::Spi>(0x40003800, "spi2", core, 36);
     spi_[0]->pullTx = [&dma1] { return dma1.pull(0x4001300C); };
     spi_[1]->pullTx = [&dma1] { return dma1.pull(0x4000380C); };
-    add<stm32::Spi>(0x40003C00, "spi3", core, 51);
+    spi3_ = &add<stm32::Spi>(0x40003C00, "spi3", core, 51);
     usart1_ = &add<stm32::Usart>(0x40013800, "usart1", core, 37);
     add<stm32::Usart>(0x40004400, "usart2", core, 38);
     add<stm32::Usart>(0x40004800, "usart3", core, 39);

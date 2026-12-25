@@ -38,6 +38,7 @@ public:
     MmioBus& bus() { return bus_; }
     stm32::Gpio& gpio(int port) { return *gpio_[port]; }
     stm32::Spi& spi(int index) { return *spi_[index]; }
+    stm32::Spi& spi3() { return *spi3_; }  // nothing is attached to it: a tap for diagnostics
     stm32::Usart& usart1() { return *usart1_; }
     stm32::Usart& uart4() { return *uart4_; }
     stm32::Adc& adc1() { return *adc_; }
@@ -55,6 +56,7 @@ private:
     std::vector<stm32::Timed*> timed_;
     std::array<stm32::Gpio*, 5> gpio_{};
     std::array<stm32::Spi*, 2> spi_{};
+    stm32::Spi* spi3_ = nullptr;
     stm32::Usart* usart1_ = nullptr;
     stm32::Usart* uart4_ = nullptr;
     stm32::Adc* adc_ = nullptr;

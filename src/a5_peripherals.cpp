@@ -152,6 +152,7 @@ std::uint32_t A5Adc::read(std::uint32_t offset, int) {
     if (offset >= 0x04 && offset < 0x24) {
         busy_ = false;
         const std::uint32_t mux = muxSelect_ ? muxSelect_() & 7 : 0;
+        ++readCounts_[mux * 8 + (offset - 0x04) / 4];
         return inputs_[mux * 8 + (offset - 0x04) / 4] | 0x400;
     }
     switch (offset) {

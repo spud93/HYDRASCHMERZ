@@ -115,6 +115,8 @@ FrontPanel::FrontPanel(Machine& machine) : machine_(machine) {
     panel.adc1().sample = [this, &panel](int channel) -> std::uint16_t {
         const int mux = panel.gpio(2).output() >> 5 & 7;
         const int index = channel * 8 + mux;
+        if (index < static_cast<int>(panelAdcReads_.size()))
+            ++panelAdcReads_[static_cast<std::size_t>(index)];
         return index < static_cast<int>(panelAdc_.size()) ? panelAdc_[static_cast<std::size_t>(index)] : 2048;
     };
     panel.dma1().onTransfer = [this](std::uint32_t peripheral, const std::vector<std::uint32_t>& items) {

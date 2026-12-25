@@ -153,6 +153,8 @@ public:
         }
         machine_.frameEndAt_ = machine_.cpu_->ticksExecuted();  // diagnostic: time of the latest byte
         const std::uint8_t in = spi.exchange(out);
+        if (machine_.recordReplies_)
+            machine_.replyLog_.push_back(in);
         if (in != 0xFF)
             ++machine_.panelLinkReplies_;
         return in;

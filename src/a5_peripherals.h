@@ -115,6 +115,8 @@ public:
     void write(std::uint32_t offset, std::uint32_t value, int size) override;
 
     std::array<std::uint32_t, 64>& inputs() { return inputs_; }
+    // Diagnostic: how often the CPU read each input (mux * 8 + channel), racily.
+    const std::array<std::uint64_t, 64>& readCounts() const { return readCounts_; }
     // Ends the running conversion: raises the interrupt.
     void complete() { intc_.raise(27); }
     // Called when a conversion starts, and when the CPU reads the control
@@ -125,6 +127,7 @@ private:
     A5Intc& intc_;
     std::function<std::uint32_t()> muxSelect_;
     std::array<std::uint32_t, 64> inputs_{};
+    std::array<std::uint64_t, 64> readCounts_{};
     std::uint32_t reg80_ = 0, control_ = 0, reg88_ = 0, reg8c_ = 0;
     bool busy_ = false;
 };

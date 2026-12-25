@@ -119,6 +119,9 @@ add_executable(banksavetest tools/banksavetest.cpp)
 target_link_libraries(banksavetest PRIVATE hydra_core)
 target_compile_options(banksavetest PRIVATE -Wall -Wextra)
 
+add_executable(cvprobe tools/cvprobe.cpp)
+target_link_libraries(cvprobe PRIVATE hydra_core)
+
 add_executable(patchbanktest tools/patchbanktest.cpp)
 target_link_libraries(patchbanktest PRIVATE hydra_core)
 target_compile_options(patchbanktest PRIVATE -Wall -Wextra)

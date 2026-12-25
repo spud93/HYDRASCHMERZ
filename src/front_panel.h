@@ -75,12 +75,16 @@ public:
     // Diagnostic: the GRB bytes last sent to a WS2812 chain (0-3).
     const std::vector<std::uint8_t>& ledChain(int chain) const { return ledChains_[static_cast<std::size_t>(chain)]; }
 
+    // Diagnostic: how often the panel MCU sampled each input (channel * 8 + mux), racily.
+    const std::array<std::uint64_t, 144>& panelAdcReads() const { return panelAdcReads_; }
+
+    void setPanelAdc(int index, std::uint16_t value) { panelAdc_[static_cast<std::size_t>(index)] = value; }
+
     // The keyscan words the main CPU reads.
     std::uint32_t keyscanWord(int index) const { return keyscan_[static_cast<std::size_t>(index)]; }
 
 private:
     class Keyscan;
-    void setPanelAdc(int index, std::uint16_t value) { panelAdc_[static_cast<std::size_t>(index)] = value; }
     void updateEncoderWipers(int index);
     void captureLedChain(int chain, const std::vector<std::uint32_t>& items);
 
@@ -100,6 +104,7 @@ private:
     int dataPhase_ = 0, dataPending_ = 0;  // in phase steps
     std::uint64_t dataNextStep_ = 0;
 
+    std::array<std::uint64_t, 144> panelAdcReads_{};
     std::array<std::uint16_t, 144> panelAdc_{};  // channel * 8 + mux
     std::array<int, kEncoders> encoderPhase_{}, encoderPending_{};
     std::uint64_t encoderNextStep_ = 0;

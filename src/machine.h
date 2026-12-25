@@ -109,6 +109,9 @@ public:
     PanelMcu& panel() { return *panel_; }
     std::uint64_t panelLinkBytes() const { return panelLinkBytes_; }
     std::uint64_t panelLinkReplies() const { return panelLinkReplies_; }
+    // Diagnostic: while on, every byte the panel sends to the main CPU is appended to replyLog() (racy; tools only).
+    void recordReplies(bool on) { recordReplies_ = on; }
+    std::vector<std::uint8_t>& replyLog() { return replyLog_; }
     // Diagnostic: where the panel was (IPSR << 24 | PRIMASK << 23 | PC & 0x7FFFFF)
     // whenever a link byte overwrote one it had not read yet, with counts.
     const std::map<std::uint32_t, std::uint64_t>& linkOverrunSites() const { return linkOverrunSites_; }
@@ -207,6 +210,8 @@ private:
     bool linkWaiting_ = false;  // the panel link is waiting for the panel to read a byte
     std::uint64_t panelSyncDueAt_ = 0;  // CPU ticks at which the panel is due for a lazy sync
     std::unique_ptr<SpiDevice> panelLink_;
+    bool recordReplies_ = false;
+    std::vector<std::uint8_t> replyLog_;
     std::uint64_t panelLinkBytes_ = 0, panelLinkReplies_ = 0;  // replies: bytes other than 0xFF
     std::map<std::uint32_t, std::uint64_t> linkOverrunSites_;
     std::map<std::uint8_t, std::uint64_t> linkFrames_;
