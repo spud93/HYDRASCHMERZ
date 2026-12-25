@@ -82,11 +82,21 @@ const char* const kPadLegends[3][8] = {
 // Section headings, as on the hardware.
 struct Heading {
     const char* text;
-    float x, y, w;  // centre x, top, width
+    float x, y;  // centre
 };
 const Heading kHeadings[] = {
-    {"CV / GATE", 607, 32, 514}, {"ARPEGGIATOR", 607, 202, 514}, {"FILTER CONTROLS", 607, 489, 514},
-    {"MODULE SELECT", 208, 678, 270}, {"MAIN SYSTEMS", 1048, 32, 300}, {"MASTER CONTROL", 1550, 32, 600},
+    {"CV / GATE", 603, 44.5f}, {"ARPEGGIATOR", 603, 213}, {"FILTER CONTROLS", 603, 502},
+    {"MODULE SELECT", 203, 690.5f}, {"MAIN SYSTEMS", 1048, 44.5f}, {"MASTER CONTROL", 1550, 44.5f},
+};
+
+// The dark frames round the sections, measured from the hardware photo: x, y, width, height, the height of the
+// title strip across the top, and its width (0: the whole frame).
+struct Frame {
+    float x, y, w, h, strip, tab;
+};
+const Frame kFrames[] = {
+    {340, 26, 526, 154, 36, 0},   {340, 194.5f, 526, 273.5f, 37, 0}, {340, 483, 526, 175, 37, 0},
+    {876, 26, 1023, 632, 36, 0},  {70, 672, 927, 288, 37, 274},      {1009, 672, 890, 288, 0, 0},
 };
 
 // Knobs: master volume (the plugin's output gain), the arpeggiator switches and
@@ -354,8 +364,6 @@ void PanelView::paint(juce::Graphics& g) {
 // ---- The fixed layer -------------------------------------------------------------------------
 
 void PanelView::paintStatic(juce::Graphics& g) {
-    g.setFillType(textureFill(0, 0));
-    g.fillAll();
     paintBackground(g);
     paintHeadings(g);
     paintModuleLines(g);
@@ -459,34 +467,87 @@ void PanelView::paintStatic(juce::Graphics& g) {
 }
 
 void PanelView::paintBackground(juce::Graphics& g) {
-    const juce::Rectangle<float> panel(20, 20, kCanvasWidth - 40, kCanvasHeight - 40);
-    g.setFillType(textureFill(20, 20));
-    g.fillRoundedRectangle(panel, 16);
-    g.setGradientFill(juce::ColourGradient(juce::Colours::transparentBlack, 0, 820, juce::Colours::black.withAlpha(0.35f), 0, 980, false));
-    g.fillRoundedRectangle(panel, 16);
-    g.setColour(juce::Colour(0xff050506));
-    g.drawRoundedRectangle(panel.expanded(0.5f), 16, 1);
-    g.setColour(juce::Colours::white.withAlpha(0.08f));
-    g.drawLine(40, 21.5f, kCanvasWidth - 40, 21.5f, 1);
+    const juce::Rectangle<float> panel(30, 20, 1900, 960);
+    g.setColour(kBackground);
+    g.fillAll();
+    juce::DropShadow(juce::Colours::black.withAlpha(0.6f), 30, {0, 12}).drawForRectangle(g, panel.toNearestInt());
+    g.setFillType(textureFill(30, 20));
+    g.fillRect(panel);
+    {  // the edge lighting: a lit top and bottom edge, and the shade at the foot
+        juce::Graphics::ScopedSaveState state(g);
+        g.reduceClipRegion(panel.toNearestInt());
+        g.setColour(juce::Colours::white.withAlpha(0.2f));
+        g.fillRect(panel.withHeight(1.5f));
+        g.setGradientFill(juce::ColourGradient(juce::Colours::white.withAlpha(0.04f), 0, panel.getY(), juce::Colours::transparentWhite, 0, panel.getY() + 4, false));
+        g.fillRect(panel.withHeight(4));
+        g.setColour(juce::Colours::white.withAlpha(0.14f));
+        g.fillRect(panel.withTop(panel.getBottom() - 1.5f));
+        g.setGradientFill(juce::ColourGradient(juce::Colours::transparentBlack, 0, panel.getBottom() - 12, juce::Colours::black.withAlpha(0.4f), 0, panel.getBottom(), false));
+        g.fillRect(panel.withTop(panel.getBottom() - 12));
+    }
+    // The aluminium rails down both sides, a little taller than the panel.
+    for (const float x : {10.0f, 1929.0f}) {
+        const juce::Rectangle<float> rail(x, 13, 21, 974);
+        juce::DropShadow(juce::Colours::black.withAlpha(0.6f), 16, {0, 8}).drawForRectangle(g, rail.toNearestInt());
+        g.setColour(juce::Colour(0xff050506));
+        g.fillRoundedRectangle(rail.expanded(1), 3);
+        juce::ColourGradient brushed(juce::Colour(0xff4c5355), rail.getX(), 0, juce::Colour(0xff3b4143), rail.getRight(), 0, false);
+        brushed.addColour(0.12, juce::Colour(0xff8e989a));
+        brushed.addColour(0.45, juce::Colour(0xff7b8587));
+        brushed.addColour(0.82, juce::Colour(0xff6a7375));
+        g.setGradientFill(brushed);
+        g.fillRoundedRectangle(rail, 2);
+        juce::Graphics::ScopedSaveState state(g);
+        g.reduceClipRegion(rail.toNearestInt());
+        for (float y = rail.getY(); y < rail.getBottom(); y += 3) {  // the fine brushing
+            g.setColour(juce::Colours::white.withAlpha(0.05f));
+            g.fillRect(rail.getX(), y, rail.getWidth(), 1.0f);
+            g.setColour(juce::Colours::black.withAlpha(0.05f));
+            g.fillRect(rail.getX(), y + 1, rail.getWidth(), 2.0f);
+        }
+        g.setGradientFill(juce::ColourGradient(juce::Colours::white.withAlpha(0.35f), 0, rail.getY(), juce::Colours::transparentWhite, 0, rail.getY() + 5, false));
+        g.fillRect(rail.withHeight(5));
+        g.setGradientFill(juce::ColourGradient(juce::Colours::transparentWhite, 0, rail.getBottom() - 6, juce::Colours::white.withAlpha(0.3f), 0, rail.getBottom(), false));
+        g.fillRect(rail.withTop(rail.getBottom() - 6));
+    }
+    // The section frames: a dark border and the title strip.
+    const juce::Colour dark = juce::Colour(0xe6040405);
+    for (const Frame& f : kFrames) {
+        const juce::Rectangle<float> outer(f.x, f.y, f.w, f.h), inner = outer.reduced(3);
+        g.setColour(juce::Colours::white.withAlpha(0.025f));
+        g.drawRoundedRectangle(outer.expanded(0.5f), 8, 1);
+        juce::Path border;
+        border.setUsingNonZeroWinding(false);
+        border.addRoundedRectangle(outer, 8);
+        border.addRoundedRectangle(inner, 5);
+        g.setColour(dark);
+        g.fillPath(border);
+        g.setColour(juce::Colours::white.withAlpha(0.025f));
+        g.drawRoundedRectangle(inner.reduced(0.5f), 5, 1);
+        if (f.strip > 3) {
+            juce::Path clip;
+            clip.addRoundedRectangle(inner, 5);
+            juce::Graphics::ScopedSaveState state(g);
+            g.reduceClipRegion(clip);
+            g.setColour(dark);
+            const juce::Rectangle<float> strip(inner.getX(), inner.getY(), f.tab > 0 ? f.tab - 3 : inner.getWidth(), f.strip - 3);
+            if (f.tab > 0) {
+                juce::Path tabShape;
+                tabShape.addRoundedRectangle(strip.getX(), strip.getY(), strip.getWidth(), strip.getHeight(), 7, 7, false, false, true, false);
+                g.fillPath(tabShape);
+            } else
+                g.fillRect(strip);
+        }
+    }
     if (const auto& logo = sprites().logo)
         logo->drawWithin(g, juce::Rectangle<float>(50, 44, 250, 306), juce::RectanglePlacement::centred, 1.0f);
 }
 
 void PanelView::paintHeadings(juce::Graphics& g) {
-    g.setFont(juce::FontOptions(20.0f, juce::Font::bold));
-    for (const Heading& h : kHeadings) {
-        const juce::Rectangle<float> r(h.x - h.w / 2, h.y, h.w, 26);
-        g.setFillType(textureFill(0, 0));
-        g.fillRoundedRectangle(r, 4);
-        g.setColour(juce::Colours::black.withAlpha(0.55f));
-        g.fillRoundedRectangle(r, 4);
-        g.setColour(juce::Colours::black);
-        g.drawRoundedRectangle(r.reduced(0.5f), 4, 1.5f);
-        g.setColour(kOrange.withAlpha(0.3f));
-        g.drawText(h.text, r.translated(0, 0.5f).expanded(1, 0), juce::Justification::centred);
-        g.setColour(kOrange);
-        g.drawText(h.text, r, juce::Justification::centred);
-    }
+    g.setFont(juce::FontOptions(20.0f, juce::Font::bold).withKerningFactor(0.05f));
+    g.setColour(kOrange);
+    for (const Heading& h : kHeadings)
+        g.drawText(h.text, juce::Rectangle<float>(300, 26).withCentre({h.x, h.y}), juce::Justification::centred);
 }
 
 void PanelView::paintJacks(juce::Graphics& g) {
