@@ -26,8 +26,8 @@ struct Button {
     float x, y, w = 64, h = 40;
 };
 const Button kButtons[] = {
-    // Patch browsing: BROWSE is drawn only (the firmware's own bank browser is not used);
-    // PREV and NEXT step through the plugin's patch library.
+    // Patch browsing: BROWSE opens and closes the plugin's patch library (the firmware's own bank browser is
+    // not used); PREV and NEXT step through it.
     {"BROWSE", kBrowseButton, -1, 936.6f, 129.3f}, {"PREV", kPrevButton, -1, 1045.1f, 480.0f}, {"NEXT", kNextButton, -1, 1153.6f, 480.0f},
     // Arpeggiator
     {"ON", 26, 30, 420.0f, 406.5f}, {"LATCH", 28, 31, 543.2f, 406.5f}, {"TRIPLET", 46, 32, 665.0f, 406.5f}, {"TAP TEMPO", 48, 29, 788.9f, 406.5f},
@@ -756,7 +756,7 @@ PanelView::Target PanelView::targetAt(juce::Point<float> p) const {
     if (p.getDistanceFrom({kDataX, kDataY}) <= kDataRadius)
         return {Target::Kind::DataEncoder, 0};
     for (std::size_t i = 0; i < std::size(kButtons); ++i)
-        if (kButtons[i].id != kBrowseButton && buttonBounds(kButtons[i]).contains(p))
+        if (buttonBounds(kButtons[i]).contains(p))
             return {Target::Kind::Button, static_cast<int>(i)};
     for (std::size_t i = 0; i < std::size(kKnobs); ++i)
         if (p.getDistanceFrom({kKnobs[i].x, kKnobs[i].y}) <= kKnobs[i].radius + 4)
@@ -828,6 +828,12 @@ void PanelView::mouseDown(const juce::MouseEvent& e) {
     switch (active_.kind) {
     case Target::Kind::Button: {
         const int id = kButtons[active_.index].id;
+        if (id == kBrowseButton) {  // opens and closes the patch library; the firmware's own bank browser is not used
+            if (onToggleLibrary)
+                onToggleLibrary();
+            active_ = {};
+            return;
+        }
         if (id == kPrevButton || id == kNextButton) {
             // These step the patch library (10 at a time with SHIFT), not the firmware: a SHIFT the
             // panel latched is let go again so the firmware does not stay in it.

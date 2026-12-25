@@ -26,6 +26,8 @@ public:
     // The big knob and the PREV / NEXT keys step through the patch library: called with the
     // number of patches to move (negative: back). The firmware's own bank browser is not used.
     std::function<void(int)> onBrowse;
+    // The BROWSE key shows and hides the library panel.
+    std::function<void()> onToggleLibrary;
 
     void paint(juce::Graphics& g) override;
     void mouseDown(const juce::MouseEvent& e) override;
