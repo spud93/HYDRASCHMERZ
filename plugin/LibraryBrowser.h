@@ -31,6 +31,8 @@ public:
     void step(int delta);
     // The same, wrapping round the ends (the pill's arrows and the panel's PREV / NEXT keys).
     void walk(int delta);
+    // Stars or unstars the selected patch (the heart; SHIFT + BROWSE on the panel).
+    void toggleSelectedFavourite();
 
 private:
     int getNumRows() override { return static_cast<int>(shown_.size()); }
@@ -52,7 +54,6 @@ private:
     void saveFavourites() const;
     const hydra::PatchLibrary::Entry* selectedEntry() const;
     void reloadSelected();
-    void toggleSelectedFavourite();
 
     HydraProcessor& processor_;
     std::vector<std::filesystem::path> sourcePaths_;  // behind the source menu: id 2 + index

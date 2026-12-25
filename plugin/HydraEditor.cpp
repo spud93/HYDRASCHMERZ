@@ -47,6 +47,7 @@ HydraEditor::HydraEditor(HydraProcessor& owner)
     addAndMakeVisible(panel_);
     panel_.onBrowse = [this](int delta) { browser_.step(delta); };
     panel_.onToggleLibrary = [this] { showBrowser(!browser_.isVisible(), true); };
+    panel_.onToggleFavourite = [this] { browser_.toggleSelectedFavourite(); };
     addChildComponent(keyboard_);
     keyboard_.setKeyPressBaseOctave(4);
     // The panel keeps its proportions; the status bar and the browser have fixed sizes.

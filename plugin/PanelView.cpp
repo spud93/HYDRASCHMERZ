@@ -828,10 +828,19 @@ void PanelView::mouseDown(const juce::MouseEvent& e) {
     switch (active_.kind) {
     case Target::Kind::Button: {
         const int id = kButtons[active_.index].id;
-        if (id == kBrowseButton) {  // opens and closes the patch library; the firmware's own bank browser is not used
-            if (onToggleLibrary)
-                onToggleLibrary();
+        if (id == kBrowseButton) {
+            // BROWSE opens and closes the patch library (the firmware's own bank browser is not used); with SHIFT
+            // (the key is labelled FAVORITE) it stars the selected patch there. A SHIFT the panel latched is let go
+            // again so the firmware does not stay in it.
+            const bool shifted = shiftLatched_ || shiftKeyHeld_ || e.mods.isShiftDown();
+            if (shifted ? onToggleFavourite != nullptr : onToggleLibrary != nullptr)
+                (shifted ? onToggleFavourite : onToggleLibrary)();
+            if (shiftLatched_) {
+                releaseShift(0);
+                shiftLatched_ = false;
+            }
             active_ = {};
+            repaint();
             return;
         }
         if (id == kPrevButton || id == kNextButton) {

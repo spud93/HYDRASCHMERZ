@@ -28,6 +28,8 @@ public:
     std::function<void(int)> onBrowse;
     // The BROWSE key shows and hides the library panel.
     std::function<void()> onToggleLibrary;
+    // SHIFT + BROWSE (FAVORITE): stars or unstars the selected patch in the library.
+    std::function<void()> onToggleFavourite;
 
     void paint(juce::Graphics& g) override;
     void mouseDown(const juce::MouseEvent& e) override;

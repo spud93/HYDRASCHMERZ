@@ -66,6 +66,32 @@ int main(int argc, char** argv) {
     std::printf("status: %s\n", plugin.statusText().toRawUTF8());
     std::printf("pacing: %s\n", plugin.pacingText().toRawUTF8());
 
+    if (std::getenv("SHIFT_BROWSE")) {  // select a patch with the knob, then SHIFT + click BROWSE: the patch is starred, again: unstarred
+        juce::Component* panel = nullptr;
+        for (auto* child : editor->getChildren())
+            if (!panel || child->getWidth() * child->getHeight() > panel->getWidth() * panel->getHeight())
+                panel = child;
+        const auto scaleX = static_cast<float>(panel->getWidth()) / 1960.0f, scaleY = static_cast<float>(panel->getHeight()) / 1000.0f;
+        const auto click = [&](juce::Point<float> at, bool shift) {
+            const auto event = [&](bool down) {
+                const int mods = (down ? juce::ModifierKeys::leftButtonModifier : 0) | (shift ? juce::ModifierKeys::shiftModifier : 0);
+                return juce::MouseEvent(juce::Desktop::getInstance().getMainMouseSource(), at, juce::ModifierKeys(mods), 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, panel,
+                                        panel, juce::Time::getCurrentTime(), at, juce::Time::getCurrentTime(), 1, false);
+            };
+            panel->mouseDown(event(true));
+            panel->mouseUp(event(false));
+            pump(500);
+        };
+        const juce::Point<float> browse(936.6f * scaleX, 129.3f * scaleY), next(1153.6f * scaleX, 480.0f * scaleY);
+        click(next, false);  // select a patch
+        pump(3000);
+        click(browse, true);
+        save(*editor, prefix + "-starred.png");
+        click(browse, true);
+        save(*editor, prefix + "-unstarred.png");
+        std::printf("library still shown: %s\n", plugin.browserVisible() ? "yes" : "no");
+        return 0;
+    }
     if (const char* clicks = std::getenv("BROWSE_CLICKS")) {  // click the panel's BROWSE key n times: the library should open and close
         juce::Component* panel = nullptr;
         for (auto* child : editor->getChildren())
