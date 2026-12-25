@@ -61,6 +61,18 @@ int main(int argc, char** argv) {
     std::unique_ptr<juce::AudioProcessorEditor> editor(plugin.createEditorIfNeeded());
     editor->setBounds(0, 0, kWidth, kHeight);
     pump(20000);  // the emulator boots
+    if (std::getenv("KEYBOARD"))  // open the piano, as the KEYBOARD pill does
+        for (auto* child : editor->getChildren())
+            if (auto* button = dynamic_cast<juce::Button*>(child); button && button->getName() == "keyboard")
+                button->triggerClick();
+    pump(1000);
+    if (const char* size = std::getenv("SIZE")) {  // a window size the host picked, whatever the editor would like: WIDTHxHEIGHT
+        const auto parts = juce::StringArray::fromTokens(size, "x", "");
+        std::printf("before SIZE: editor %dx%d\n", editor->getWidth(), editor->getHeight());
+        editor->setBounds(0, 0, parts[0].getIntValue(), parts[1].getIntValue());
+        std::printf("after SIZE: editor %dx%d\n", editor->getWidth(), editor->getHeight());
+    }
+    pump(500);
     const juce::String prefix(argv[1]);
     save(*editor, prefix + "-boot.png");
     std::printf("status: %s\n", plugin.statusText().toRawUTF8());

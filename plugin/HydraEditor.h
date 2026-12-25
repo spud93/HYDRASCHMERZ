@@ -11,16 +11,14 @@
 
 class HydraProcessor;
 
-// Keeps the front panel's proportions when the window is resized: the panel's
-// area (the window less fixed extras, the status bar and the patch browser)
-// keeps a fixed aspect ratio, whichever edge or corner is dragged.
+// The window's size limits, and the window size that suits a panel width. The window is not forced to
+// the panel's proportions: some hosts keep the size the user dragged to whatever a plugin asks for,
+// and a window that disagrees with its plugin is clipped. The panel is fitted into whatever it is given.
 class PanelConstrainer : public juce::ComponentBoundsConstrainer {
 public:
     void setLayout(int extraWidth, int extraHeight, double aspect, int minPanelWidth, int maxPanelWidth);
     // The window size for a panel width.
     juce::Point<int> sizeFor(int panelWidth) const;
-    void checkBounds(juce::Rectangle<int>& bounds, const juce::Rectangle<int>& previous, const juce::Rectangle<int>& limits,
-                     bool isStretchingTop, bool isStretchingLeft, bool isStretchingBottom, bool isStretchingRight) override;
 
 private:
     int extraWidth_ = 0, extraHeight_ = 0, minPanelWidth_ = 700, maxPanelWidth_ = 2400;

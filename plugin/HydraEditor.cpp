@@ -77,31 +77,6 @@ juce::Point<int> PanelConstrainer::sizeFor(int panelWidth) const {
     return {panelWidth + extraWidth_, static_cast<int>(std::lround(panelWidth / aspect_)) + extraHeight_};
 }
 
-void PanelConstrainer::checkBounds(juce::Rectangle<int>& bounds, const juce::Rectangle<int>&, const juce::Rectangle<int>&,
-                                   bool isStretchingTop, bool isStretchingLeft, bool isStretchingBottom, bool isStretchingRight) {
-    // The panel width the drag asks for: from the width when a side is dragged,
-    // from the height when the top or bottom is; for a corner (or a host's
-    // resize request, which names no edge) the size on the aspect ratio's line
-    // nearest to the one proposed (stateless, so the steps of a drag do not
-    // fight, and it follows the mouse both ways).
-    const bool horizontal = isStretchingLeft || isStretchingRight, vertical = isStretchingTop || isStretchingBottom;
-    const int fromWidth = bounds.getWidth() - extraWidth_;
-    const int fromHeight = static_cast<int>(std::lround((bounds.getHeight() - extraHeight_) * aspect_));
-    int panelWidth = fromWidth;
-    if (vertical && !horizontal)
-        panelWidth = fromHeight;
-    else if (vertical == horizontal) {
-        const double a2 = aspect_ * aspect_;
-        panelWidth = static_cast<int>(std::lround((fromWidth + fromHeight / a2) / (1.0 + 1.0 / a2)));
-    }
-    panelWidth = std::clamp(panelWidth, minPanelWidth_, maxPanelWidth_);
-    const juce::Point<int> size = sizeFor(panelWidth);
-    // Keep the edges that are not dragged where they are.
-    const int x = isStretchingLeft ? bounds.getRight() - size.x : bounds.getX();
-    const int y = isStretchingTop ? bounds.getBottom() - size.y : bounds.getY();
-    bounds = {x, y, size.x, size.y};
-}
-
 void HydraEditor::updateResizeLimits() {
     constrainer_.setLayout(browser_.isVisible() ? kBrowserWidth : 0, kBarHeight + (keyboard_.isVisible() ? kKeyboardHeight : 0),
                            PanelView::kCanvasWidth / PanelView::kCanvasHeight, 700, 2400);
@@ -176,7 +151,10 @@ void HydraEditor::resized() {
         browser_.setBounds(area.removeFromLeft(kBrowserWidth));
     if (keyboard_.isVisible())
         keyboard_.setBounds(area.removeFromBottom(kKeyboardHeight).reduced(10, 6));
-    panel_.setBounds(area);
+    // The largest panel of its own proportions that fits, in the middle of what is left.
+    const double aspect = PanelView::kCanvasWidth / PanelView::kCanvasHeight;
+    const int width = std::min(area.getWidth(), static_cast<int>(std::lround(area.getHeight() * aspect)));
+    panel_.setBounds(area.withSizeKeepingCentre(width, static_cast<int>(std::lround(width / aspect))));
 }
 
 void HydraEditor::showLatencyMenu() {
