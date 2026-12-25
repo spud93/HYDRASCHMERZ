@@ -63,7 +63,20 @@ int main(int argc, char** argv) {
     pump(20000);  // the emulator boots
     const juce::String prefix(argv[1]);
     save(*editor, prefix + "-boot.png");
+    std::printf("status: %s\n", plugin.statusText().toRawUTF8());
+    std::printf("pacing: %s\n", plugin.pacingText().toRawUTF8());
 
+    if (std::getenv("NO_UI")) {  // is the editor's painting what disturbs the emulator?
+        editor.reset();
+        plugin.editorBeingDeleted(nullptr);
+        pump(std::atoi(std::getenv("IDLE_SECONDS")) * 1000);
+        std::printf("no editor: %s | %s\n", plugin.statusText().toRawUTF8(), plugin.pacingText().toRawUTF8());
+        return 0;
+    }
+    if (std::getenv("IDLE_SECONDS")) {  // steady state: do the stalls go on with nothing happening?
+        pump(std::atoi(std::getenv("IDLE_SECONDS")) * 1000);
+        std::printf("after idle: %s | %s\n", plugin.statusText().toRawUTF8(), plugin.pacingText().toRawUTF8());
+    }
     // The panel is the largest child. A wheel notch down on the big knob (canvas 1101,158) is one patch on.
     juce::Component* panel = nullptr;
     for (auto* child : editor->getChildren())

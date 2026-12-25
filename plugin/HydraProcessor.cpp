@@ -309,6 +309,14 @@ void HydraProcessor::setStateInformation(const void* data, int sizeInBytes) {
         pendingFlash_ = std::move(flash);
 }
 
+juce::String HydraProcessor::pacingText() const {
+    const std::lock_guard life(lifeMutex_);
+    if (!emulator_)
+        return {};
+    return "slow chunks " + juce::String(static_cast<juce::int64>(emulator_->slowChunks())) + ", slowest " +
+           juce::String(static_cast<juce::int64>(emulator_->slowestChunkMicros())) + " us";
+}
+
 juce::String HydraProcessor::statusText() const {
     const std::lock_guard life(lifeMutex_);
     if (!emulator_)

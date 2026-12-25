@@ -54,6 +54,8 @@ public:
     juce::File firmwareFile() const;
     void setFirmwareFile(const juce::File& file);
     juce::String statusText() const;
+    // Emulator pacing figures for diagnostics: slow 1 ms chunks, the slowest one, overruns.
+    juce::String pacingText() const;
     // Latency: how far the emulator runs ahead of the host (a global setting).
     static constexpr std::array<int, 4> kLatencyFrames = {256, 512, 1024, 2048};  // at 44.1 kHz
     int latencyChoice() const;
