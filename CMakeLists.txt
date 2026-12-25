@@ -140,6 +140,11 @@ if (HYDRA_BUILD_PLUGIN AND EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/external/JUCE/CMak
         VST3_CATEGORIES Instrument Synth
         LV2URI "urn:sydrahynth:plugin"
         COPY_PLUGIN_AFTER_BUILD FALSE)
+    # The panel artwork (plugin/assets), compiled into the plugin.
+    juce_add_binary_data(HydraAssets NAMESPACE HydraAssets HEADER_NAME HydraAssets.h SOURCES
+        plugin/assets/panel_texture.png plugin/assets/encoder_body.png plugin/assets/encoder_ring.png
+        plugin/assets/knob_base.png plugin/assets/knob_pointer.png plugin/assets/pad_cap.png
+        plugin/assets/jack.png plugin/assets/logo.svg)
     target_sources(HYDRASCHMERZ PRIVATE
         plugin/HydraProcessor.cpp
         plugin/HydraEditor.cpp
@@ -151,7 +156,7 @@ if (HYDRA_BUILD_PLUGIN AND EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/external/JUCE/CMak
         JUCE_USE_CURL=0
         JUCE_VST3_CAN_REPLACE_VST2=0)
     target_link_libraries(HYDRASCHMERZ
-        PRIVATE hydra_core juce::juce_audio_utils
+        PRIVATE hydra_core HydraAssets juce::juce_audio_utils
         PUBLIC juce::juce_recommended_config_flags)
     target_compile_options(HYDRASCHMERZ PRIVATE -Wall -Wextra)
 
@@ -169,7 +174,7 @@ if (HYDRA_BUILD_PLUGIN AND EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/external/JUCE/CMak
     add_executable(uisnapshot tools/uisnapshot.cpp plugin/HydraProcessor.cpp plugin/HydraEditor.cpp plugin/PanelView.cpp plugin/LibraryBrowser.cpp)
     target_include_directories(uisnapshot PRIVATE plugin)
     target_compile_definitions(uisnapshot PRIVATE JUCE_MODAL_LOOPS_PERMITTED=1 JucePlugin_Name="HYDRASCHMERZ" JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
-    target_link_libraries(uisnapshot PRIVATE hydra_core juce::juce_audio_processors juce::juce_audio_utils juce::juce_gui_basics juce::juce_recommended_config_flags)
+    target_link_libraries(uisnapshot PRIVATE hydra_core HydraAssets juce::juce_audio_processors juce::juce_audio_utils juce::juce_gui_basics juce::juce_recommended_config_flags)
 endif()
 
 

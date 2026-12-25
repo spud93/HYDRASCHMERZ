@@ -1,5 +1,7 @@
 #include "PanelView.h"
 
+#include <HydraAssets.h>
+
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -134,43 +136,67 @@ juce::Colour ledColour(std::uint32_t rgb, juce::Colour off) {
     return off.interpolatedWith(light, 0.35f + 0.6f * std::sqrt(static_cast<float>(peak) / 255.0f));
 }
 
-// A fine grain, tiled, for the panel's matt plastic.
-juce::Image makeTexture() {
-    juce::Image image(juce::Image::RGB, 256, 256, false);
-    juce::Random random(7);
-    for (int y = 0; y < 256; ++y)
-        for (int x = 0; x < 256; ++x) {
-            const auto v = static_cast<std::uint8_t>(27 + random.nextInt(8));
-            image.setPixelAt(x, y, juce::Colour(v, v, v));
+// The panel artwork (plugin/assets), decoded once and pre-scaled to about twice the size it is drawn at.
+struct Sprites {
+    juce::Image texture, encoderBody, encoderRing, knobBase, knobPointer, padCap, jack;
+    std::unique_ptr<juce::Drawable> logo;
+};
+
+constexpr float kTextureTile = 420.0f;     // the texture repeats every 420 canvas px
+constexpr int kRingFrames = 22;            // the encoder ring strip: 0 to 21 LEDs lit
+constexpr float kEncoderArt = 108.0f;      // body and ring are drawn 108 px square
+constexpr float kPadArt[2] = {104.0f, 86.0f};
+
+const Sprites& sprites() {
+    static const Sprites s = [] {
+        const auto load = [](const char* data, int size, int w, int h) {
+            return juce::ImageFileFormat::loadFrom(data, static_cast<std::size_t>(size)).rescaled(w, h, juce::Graphics::highResamplingQuality);
+        };
+        Sprites r;
+        r.texture = load(HydraAssets::panel_texture_png, HydraAssets::panel_texture_pngSize, 840, 840);
+        r.encoderBody = load(HydraAssets::encoder_body_png, HydraAssets::encoder_body_pngSize, 216, 216);
+        r.encoderRing = load(HydraAssets::encoder_ring_png, HydraAssets::encoder_ring_pngSize, 216, 216 * kRingFrames);
+        r.knobBase = load(HydraAssets::knob_base_png, HydraAssets::knob_base_pngSize, 204, 204);
+        r.knobPointer = load(HydraAssets::knob_pointer_png, HydraAssets::knob_pointer_pngSize, 204, 204);
+        r.padCap = load(HydraAssets::pad_cap_png, HydraAssets::pad_cap_pngSize, 208, 172);
+        r.jack = load(HydraAssets::jack_png, HydraAssets::jack_pngSize, 92, 92);
+        r.logo = juce::Drawable::createFromImageData(HydraAssets::logo_svg, static_cast<std::size_t>(HydraAssets::logo_svgSize));
+        return r;
+    }();
+    return s;
+}
+
+// The panel's plastic, tiled from (x, y), optionally darkened for the recessed heading bars.
+juce::FillType textureFill(float x, float y) {
+    return juce::FillType(sprites().texture, juce::AffineTransform::scale(kTextureTile / 840.0f).translated(x, y));
+}
+
+// The white pad cap multiplied by the LED colour.
+juce::Image tintedPad(juce::Colour colour) {
+    juce::Image image = sprites().padCap.createCopy();
+    juce::Image::BitmapData data(image, juce::Image::BitmapData::readWrite);
+    const float r = colour.getFloatRed(), gr = colour.getFloatGreen(), b = colour.getFloatBlue();
+    for (int y = 0; y < data.height; ++y) {
+        auto* p = reinterpret_cast<juce::PixelARGB*>(data.getLinePointer(y));
+        for (int x = 0; x < data.width; ++x, ++p) {
+            p->setARGB(p->getAlpha(), static_cast<std::uint8_t>(static_cast<float>(p->getRed()) * r),
+                       static_cast<std::uint8_t>(static_cast<float>(p->getGreen()) * gr), static_cast<std::uint8_t>(static_cast<float>(p->getBlue()) * b));
         }
+    }
     return image;
 }
 
 juce::Point<float> onCircle(juce::Point<float> c, float radius, float angle) { return c.getPointOnCircumference(radius, angle); }
 
-// A ridged knob: soft shadow, dark fluted skirt, brushed-metal face, and a pointer (angle from 12 o'clock).
+// A knob: the base picture, and the pointer picture turned to `angle` (from 12 o'clock) above it.
 void drawKnob(juce::Graphics& g, juce::Point<float> c, float r, float angle, bool pointer) {
-    g.setColour(juce::Colours::black.withAlpha(0.45f));
-    g.fillEllipse(juce::Rectangle<float>(2 * r + 8, 2 * r + 8).withCentre(c.translated(0, 4)));
-    g.setColour(juce::Colour(0xff07090d));
-    g.fillEllipse(juce::Rectangle<float>(2 * r + 3, 2 * r + 3).withCentre(c));
-    g.setColour(juce::Colour(0xff323842));
-    for (int i = 0; i < 36; ++i) {
-        const float a = juce::MathConstants<float>::twoPi * static_cast<float>(i) / 36.0f;
-        g.drawLine(juce::Line<float>(onCircle(c, r - 2, a), onCircle(c, r + 1.2f, a)), 1.6f);
-    }
-    const juce::Rectangle<float> face = juce::Rectangle<float>(2 * (r - 3), 2 * (r - 3)).withCentre(c);
-    g.setGradientFill(juce::ColourGradient(juce::Colour(0xffe2e5e8), face.getTopLeft(), juce::Colour(0xff6e737a), face.getBottomRight(), false));
-    g.fillEllipse(face);
-    g.setColour(juce::Colours::black.withAlpha(0.07f));
-    for (float rr = 4; rr < r - 3; rr += 2.5f)
-        g.drawEllipse(juce::Rectangle<float>(2 * rr, 2 * rr).withCentre(c), 0.6f);
-    g.setColour(juce::Colours::white.withAlpha(0.8f));
-    g.drawEllipse(face, 1.2f);
-    if (pointer) {
-        g.setColour(juce::Colour(0xff15171a));
-        g.drawLine(juce::Line<float>(onCircle(c, r * 0.3f, angle), onCircle(c, r - 5, angle)), 3.2f);
-    }
+    const float d = 2 * (r + 1.5f) / 0.615f;  // the picture is wider than the knob: it carries its own shadow
+    const Sprites& art = sprites();
+    const float scale = d / static_cast<float>(art.knobBase.getWidth());
+    const juce::AffineTransform place = juce::AffineTransform::translation(-static_cast<float>(art.knobBase.getWidth()) / 2, -static_cast<float>(art.knobBase.getHeight()) / 2).scaled(scale);
+    g.drawImageTransformed(art.knobBase, place.translated(c.x, c.y));
+    if (pointer)
+        g.drawImageTransformed(art.knobPointer, place.rotated(angle).translated(c.x, c.y));
 }
 
 void line(juce::Graphics& g, float x1, float y1, float x2, float y2, float t, juce::Colour colour, bool dashed = false) {
@@ -209,7 +235,7 @@ int arpSlot(int sw, int position) { return sw == hydra::FrontPanel::kArpOctave ?
 }  // namespace
 
 PanelView::PanelView(HydraProcessor& processor)
-    : processor_(processor), lights_(std::make_unique<hydra::FrontPanel::Lights>()), texture_(makeTexture()) {
+    : processor_(processor), lights_(std::make_unique<hydra::FrontPanel::Lights>()) {
     for (auto& image : displays_)
         image = juce::Image(juce::Image::RGB, hydra::Oled::kWidth, hydra::Oled::kHeight, true);
     setOpaque(true);
@@ -329,7 +355,8 @@ void PanelView::paint(juce::Graphics& g) {
 // ---- The fixed layer -------------------------------------------------------------------------
 
 void PanelView::paintStatic(juce::Graphics& g) {
-    g.fillAll(kBackground);
+    g.setFillType(textureFill(0, 0));
+    g.fillAll();
     paintBackground(g);
     paintHeadings(g);
     paintModuleLines(g);
@@ -434,7 +461,7 @@ void PanelView::paintStatic(juce::Graphics& g) {
 
 void PanelView::paintBackground(juce::Graphics& g) {
     const juce::Rectangle<float> panel(20, 20, kCanvasWidth - 40, kCanvasHeight - 40);
-    g.setTiledImageFill(texture_, 20, 20, 1.0f);
+    g.setFillType(textureFill(20, 20));
     g.fillRoundedRectangle(panel, 16);
     g.setGradientFill(juce::ColourGradient(juce::Colours::transparentBlack, 0, 820, juce::Colours::black.withAlpha(0.35f), 0, 980, false));
     g.fillRoundedRectangle(panel, 16);
@@ -442,16 +469,17 @@ void PanelView::paintBackground(juce::Graphics& g) {
     g.drawRoundedRectangle(panel.expanded(0.5f), 16, 1);
     g.setColour(juce::Colours::white.withAlpha(0.08f));
     g.drawLine(40, 21.5f, kCanvasWidth - 40, 21.5f, 1);
-    g.setColour(kLabel);
-    g.setFont(juce::FontOptions(32.0f, juce::Font::bold));
-    g.drawText("HYDRASCHMERZ", juce::Rectangle<float>(50, 58, 310, 50), juce::Justification::centredLeft);
+    if (const auto& logo = sprites().logo)
+        logo->drawWithin(g, juce::Rectangle<float>(50, 44, 250, 306), juce::RectanglePlacement::centred, 1.0f);
 }
 
 void PanelView::paintHeadings(juce::Graphics& g) {
     g.setFont(juce::FontOptions(20.0f, juce::Font::bold));
     for (const Heading& h : kHeadings) {
         const juce::Rectangle<float> r(h.x - h.w / 2, h.y, h.w, 26);
-        g.setColour(juce::Colour(0xff101010));
+        g.setFillType(textureFill(0, 0));
+        g.fillRoundedRectangle(r, 4);
+        g.setColour(juce::Colours::black.withAlpha(0.55f));
         g.fillRoundedRectangle(r, 4);
         g.setColour(juce::Colours::black);
         g.drawRoundedRectangle(r.reduced(0.5f), 4, 1.5f);
@@ -469,20 +497,9 @@ void PanelView::paintJacks(juce::Graphics& g) {
     g.setFont(juce::FontOptions(12.0f, juce::Font::bold));
     for (int i = 0; i < 7; ++i) {
         const juce::Point<float> c(kJackX[i], 115.3f);
-        g.setColour(juce::Colours::black.withAlpha(0.5f));
-        g.fillEllipse(juce::Rectangle<float>(46, 46).withCentre(c.translated(0, 2)));
-        g.setGradientFill(juce::ColourGradient(juce::Colour(0xffeceef0), c.x - 20, c.y - 20, juce::Colour(0xff7d8289), c.x + 20, c.y + 20, false));
-        g.fillEllipse(juce::Rectangle<float>(45.6f, 45.6f).withCentre(c));
-        juce::Path hex;
-        hex.addPolygon(c, 6, 19.5f, juce::MathConstants<float>::pi / 6);
-        g.setGradientFill(juce::ColourGradient(juce::Colour(0xffd9dcdf), c.x - 15, c.y - 15, juce::Colour(0xff9a9fa6), c.x + 15, c.y + 15, false));
-        g.fillPath(hex);
-        g.setColour(juce::Colour(0xff5d6269));
-        g.strokePath(hex, juce::PathStrokeType(1.2f));
-        g.setColour(juce::Colour(0xffa88a3c));
-        g.fillEllipse(juce::Rectangle<float>(25, 25).withCentre(c));
-        g.setColour(juce::Colours::black);
-        g.fillEllipse(juce::Rectangle<float>(19, 19).withCentre(c));
+        g.setColour(juce::Colours::black.withAlpha(0.4f));
+        g.fillEllipse(juce::Rectangle<float>(42, 42).withCentre(c.translated(0, 2)));
+        g.drawImage(sprites().jack, juce::Rectangle<float>(45.6f, 45.6f).withCentre(c));
         g.setColour(kLabel);
         g.drawText(kJackNames[i], juce::Rectangle<float>(kJackX[i] - 45, 146.5f, 90, 16), juce::Justification::centred);
     }
@@ -644,26 +661,16 @@ void PanelView::paintKnobs(juce::Graphics& g) {
 void PanelView::paintEncoders(juce::Graphics& g) {
     for (int e = 0; e < hydra::FrontPanel::kEncoders; ++e) {
         const juce::Point<float> c = encoderCentre(e);
-        g.setColour(juce::Colours::black.withAlpha(0.45f));
-        g.fillEllipse(juce::Rectangle<float>(2 * kEncoderRadius + 8, 2 * kEncoderRadius + 8).withCentre(c.translated(0, 4)));
-        g.setColour(juce::Colour(0xff0a0b0d));
-        g.fillEllipse(juce::Rectangle<float>(2 * kEncoderRadius, 2 * kEncoderRadius).withCentre(c));
-        g.setGradientFill(juce::ColourGradient(juce::Colour(0xff454a52), c.x - 20, c.y - 20, juce::Colour(0xff15171a), c.x + 20, c.y + 20, false));
-        g.fillEllipse(juce::Rectangle<float>(2 * kEncoderRadius - 6, 2 * kEncoderRadius - 6).withCentre(c));
-        g.setColour(juce::Colour(0xff6a7079));
-        g.drawEllipse(juce::Rectangle<float>(2 * kEncoderRadius - 6, 2 * kEncoderRadius - 6).withCentre(c), 1.2f);
-        // The ring: 15 LEDs over 270 degrees, from bottom left to bottom right.
-        for (int l = 0; l < hydra::FrontPanel::kRingLeds; ++l) {
-            const float angle = juce::MathConstants<float>::pi * (-0.75f + 1.5f * static_cast<float>(l) / 14.0f);
-            const bool lit = lights_->rings[static_cast<std::size_t>(e)][static_cast<std::size_t>(l)];
-            const juce::Point<float> p = onCircle(c, kRingRadius, angle);
-            if (lit) {
-                g.setColour(juce::Colour(0xff6fd3ff).withAlpha(0.3f));
-                g.fillEllipse(juce::Rectangle<float>(13, 13).withCentre(p));
-            }
-            g.setColour(lit ? juce::Colour(0xffa9e6ff) : juce::Colour(0xff262a30));
-            g.fillEllipse(juce::Rectangle<float>(6.5f, 6.5f).withCentre(p));
-        }
+        // The ring picture has a frame for each count of lit LEDs: the 15 real ones, spread over its 21.
+        int lit = 0;
+        for (int l = 0; l < hydra::FrontPanel::kRingLeds; ++l)
+            lit += lights_->rings[static_cast<std::size_t>(e)][static_cast<std::size_t>(l)] ? 1 : 0;
+        const int frame = juce::roundToInt(static_cast<float>(lit) / static_cast<float>(hydra::FrontPanel::kRingLeds) * (kRingFrames - 1));
+        const juce::Rectangle<float> box = juce::Rectangle<float>(kEncoderArt, kEncoderArt).withCentre(c);
+        const Sprites& art = sprites();
+        const int fw = art.encoderRing.getWidth();
+        g.drawImage(art.encoderRing, box.getX(), box.getY(), box.getWidth(), box.getHeight(), 0, frame * fw, fw, fw);
+        g.drawImage(art.encoderBody, box);
     }
 }
 
@@ -713,12 +720,12 @@ void PanelView::paintPads(juce::Graphics& g) {
                     g.setColour(colour.withAlpha(0.07f));
                     g.fillRoundedRectangle(r.expanded(4.0f * static_cast<float>(i)), 9 + 3.0f * static_cast<float>(i));
                 }
-            g.setColour(juce::Colour(0xff0b1018));
-            g.fillRoundedRectangle(r.expanded(2), 8);
-            g.setGradientFill(juce::ColourGradient(colour.brighter(rgb != 0 ? 0.45f : 0.1f), r.getCentreX(), r.getCentreY(), colour.darker(0.45f), r.getX(), r.getY(), true));
-            g.fillRoundedRectangle(r.reduced(2), 6);
-            g.setColour(juce::Colours::white.withAlpha(0.18f));
-            g.drawLine(r.getX() + 6, r.getY() + 4, r.getRight() - 6, r.getY() + 4, 1.2f);
+            const std::size_t i = static_cast<std::size_t>(row * hydra::FrontPanel::kPadColumns + column);
+            if (!padTint_[i].isValid() || padTintRgb_[i] != rgb) {
+                padTint_[i] = tintedPad(colour);
+                padTintRgb_[i] = rgb;
+            }
+            g.drawImage(padTint_[i], juce::Rectangle<float>(kPadArt[0], kPadArt[1]).withCentre(r.getCentre()));
             const bool held = active_.kind == Target::Kind::Pad && active_.index == row * hydra::FrontPanel::kPadColumns + column;
             if (held) {
                 g.setColour(juce::Colours::white);

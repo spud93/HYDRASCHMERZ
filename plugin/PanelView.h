@@ -68,7 +68,10 @@ private:
     std::uint64_t generation_ = 0;
     bool live_ = false;
     std::array<juce::Image, hydra::PanelDisplays::kCount> displays_;
-    juce::Image staticLayer_, texture_;
+    juce::Image staticLayer_;
+    // Each pad's cap, tinted by its LED colour; redone only when the colour changes.
+    std::array<juce::Image, 24> padTint_;
+    std::array<std::uint32_t, 24> padTintRgb_{};
     float staticScale_ = 0;
     float bigKnobTurn_ = 0;  // degrees, for the ridged skirt of the big knob
 
