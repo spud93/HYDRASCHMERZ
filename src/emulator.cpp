@@ -159,14 +159,14 @@ void Emulator::deliverMidi() {
     machine_->sendMidi(bytes);
 }
 
-bool Emulator::uploadPatches(std::vector<Patch> patches, int bank) {
+bool Emulator::uploadPatches(std::vector<Patch> patches, int bank, bool save) {
     if (state() != State::Running || patches.empty() || bank < 0 || bank > 7)
         return false;
     std::vector<std::vector<std::uint8_t>> messages;
     for (const Patch& patch : patches) {
         if (patch.slot < 0 || patch.slot > 127 || (patch.body.size() != 1762 && patch.body.size() != 2786))
             continue;
-        for (auto& message : sysex::patchUpload(patch.body, bank, patch.slot, true))
+        for (auto& message : sysex::patchUpload(patch.body, bank, patch.slot, save))
             messages.push_back(std::move(message));
     }
     if (messages.empty())
@@ -386,6 +386,22 @@ void Emulator::capturePatches() {
     ++patchesGeneration_;
 }
 
+
+bool Emulator::initPatch(Patch& out) const {
+    if (state() != State::Running)
+        return false;
+    // The firmware fills the bank cache beyond the five user banks (index 640 and up) with its
+    // own "Init" patches at boot. One is a valid, silent-until-played patch, read here from the
+    // running instrument and loaded like any other.
+    constexpr int kFirstInit = Patches::kBanks * Patches::kSlots;
+    const std::uint8_t* body = machine_->memory().hostPtr(kBankCache + kPatchBytes * kFirstInit, kPatchBytes);
+    if (!body || patchName(body) != "Init")
+        return false;
+    out.slot = 0;
+    out.name = "Init";
+    out.body.assign(body, body + kPatchBytes);
+    return true;
+}
 
 void Emulator::advanceBoot() {
     // Booted once both effects DSPs run (the firmware starts them last). Then a

@@ -38,6 +38,14 @@ CpuCore::CpuCore(Memory& memory, MmioBus& bus) : memory_(memory), bus_(bus), sys
     // For retryAccess(): linked blocks only check the cycle budget, so a halt
     // requested by a polled register would otherwise wait for the end of the slice.
     config.check_halt_on_memory_access = true;
+#if defined(__aarch64__) || defined(__arm64__)
+    // The arm64 backend loses a register write when retryAccess() halts a block between a load
+    // and its destination being written: get/set elimination drops the earlier write to that
+    // register (e.g. `mov r0, #ADC; ldr r0, [r0, #132]`), so the retried load used a stale base,
+    // read "not busy" from unmapped memory, and the pads' ADC scan returned junk (pads played
+    // extra notes). Off here; the x86-64 backend is not affected.
+    config.optimizations &= ~Dynarmic::OptimizationFlag::GetSetElimination;
+#endif
     jit_ = std::make_unique<Dynarmic::A32::Jit>(config);
 }
 

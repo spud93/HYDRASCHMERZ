@@ -1,5 +1,7 @@
 #include "PanelView.h"
 
+#include <string_view>
+
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -49,6 +51,14 @@ const Button kButtons[] = {
     {"LFO 1", 66, 14, 540, 948}, {"LFO 2", 67, 15, 644, 948}, {"LFO 3", 68, 16, 748, 948},
     {"LFO 4", 69, 17, 850, 948}, {"LFO 5", 47, 18, 955, 948},
 };
+
+// The panel's own patch browsing (BROWSE, the < and > buttons, the PATCH knob) works on the
+// instrument's banks, which the plugin does not use: patches come from the library. Those
+// controls are left out of the view.
+bool isBrowsing(const Button& b) {
+    const std::string_view name = b.label;
+    return name == "BROWSE" || name == "<" || name == ">";
+}
 
 // Secondary functions printed in orange under some buttons (used with SHIFT).
 struct Legend {
@@ -258,6 +268,8 @@ void PanelView::paintDisplays(juce::Graphics& g) {
 
 void PanelView::paintButtons(juce::Graphics& g) {
     for (const Button& b : kButtons) {
+        if (isBrowsing(b))
+            continue;
         const juce::Rectangle<float> r = buttonBounds(b);
         const bool held = (active_.kind == Target::Kind::Button && &kButtons[active_.index] == &b) ||
                           (b.id == kShiftButton && (shiftLatched_ || shiftForGesture_ || shiftKeyHeld_));
@@ -476,21 +488,7 @@ void PanelView::paintEncoders(juce::Graphics& g) {
         g.setFont(juce::FontOptions(12.0f));
 
     }
-    // The patch knob's light ring, in the patch's colour.
-    {
-        const juce::Rectangle<float> ring = juce::Rectangle<float>(2 * (kDataRadius + 9), 2 * (kDataRadius + 9)).withCentre({kDataX, kDataY});
-        const juce::Colour colour = ledColour(lights_->patchRing, juce::Colour(0xff32363c));
-        if (lights_->patchRing != 0) {  // a soft glow outside the ring
-            g.setColour(colour.withAlpha(0.25f));
-            g.drawEllipse(ring.expanded(5), 6.0f);
-        }
-        g.setColour(colour);
-        g.drawEllipse(ring, 9.0f);
-    }
-    encoder({kDataX, kDataY}, kDataRadius);
-    g.setColour(kLabel);
-    g.setFont(juce::FontOptions(12.0f));
-    g.drawText("PATCH", juce::Rectangle<float>(80, 16).withCentre({kDataX, kDataY}), juce::Justification::centred);
+    // (The PATCH knob and its light ring are left out: see isBrowsing.)
 }
 
 
@@ -525,7 +523,7 @@ void PanelView::paintPads(juce::Graphics& g) {
 
 PanelView::Target PanelView::targetAt(juce::Point<float> p) const {
     for (std::size_t i = 0; i < std::size(kButtons); ++i)
-        if (buttonBounds(kButtons[i]).contains(p))
+        if (!isBrowsing(kButtons[i]) && buttonBounds(kButtons[i]).contains(p))
             return {Target::Kind::Button, static_cast<int>(i)};
     for (std::size_t i = 0; i < std::size(kKnobs); ++i)
         if (p.getDistanceFrom({kKnobs[i].x, kKnobs[i].y}) <= kKnobs[i].radius + 4)
@@ -533,8 +531,6 @@ PanelView::Target PanelView::targetAt(juce::Point<float> p) const {
     for (int e = 0; e < hydra::FrontPanel::kEncoders; ++e)
         if (p.getDistanceFrom(encoderCentre(e)) <= kEncoderRadius + 12)
             return {Target::Kind::Encoder, e};
-    if (p.getDistanceFrom({kDataX, kDataY}) <= kDataRadius)
-        return {Target::Kind::DataEncoder, 0};
     for (int row = 0; row < hydra::FrontPanel::kPadRows; ++row)
         for (int column = 0; column < hydra::FrontPanel::kPadColumns; ++column)
             if (padBounds(row, column).contains(p))

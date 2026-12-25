@@ -79,7 +79,18 @@ PanelMcu::PanelMcu(const FirmwareSection& code) {
         dma1.channelCyclesPerItem[ch] = ledCycles;
     dma1.pacedPeripherals = {0x4000380C, 0x4001300C};  // SPI2_DR, SPI1_DR
     dma1_ = &dma1;
-    if (!std::getenv("HYDRA_NO_POLL_IDLE"))
+    // The shortcut lets emulated time jump ahead while the panel firmware polls a DMA flag. On
+    // Apple Silicon (arm64) it breaks the panel's analogue scan: the eight encoders and the
+    // cutoff, resonance and drive knobs never register (measured: no change in the sound at any
+    // cutoff setting), while with it off they behave as on x86-64. So it is off there by
+    // default, at some cost in speed (about 2.27x real time becomes 2.07x). HYDRA_POLL_IDLE=1
+    // turns it on there, HYDRA_NO_POLL_IDLE=1 off elsewhere.
+#if defined(__aarch64__) || defined(__arm64__)
+    const bool pollIdle = std::getenv("HYDRA_POLL_IDLE") != nullptr;
+#else
+    const bool pollIdle = std::getenv("HYDRA_NO_POLL_IDLE") == nullptr;
+#endif
+    if (pollIdle)
         dma1.onIdlePoll = [&core] { core.idleUntilEvent(); };
     add<stm32::Dma>(0x40020400, "dma2", core, std::vector<int>{56, 57, 58, 59, 59});
     spi_[0] = &add<stm32::Spi>(0x40013000, "spi1", core, 35);

@@ -37,6 +37,7 @@ add_library(hydra_core STATIC
     src/oled.cpp
     src/panel_mcu.cpp
     src/patch_bank.cpp
+    src/patch_library.cpp
     src/spi.cpp
     src/stm32.cpp
     src/sysex.cpp
@@ -44,7 +45,8 @@ add_library(hydra_core STATIC
     src/tone_generator.cpp
     src/wave_rom.cpp
 )
-if (CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64)$")
+# (An x86-64 build on an Apple Silicon Mac, run under Rosetta, names its target in CMAKE_OSX_ARCHITECTURES.)
+if (CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64)$" OR CMAKE_OSX_ARCHITECTURES STREQUAL "x86_64")
     target_sources(hydra_core PRIVATE src/dsp_jit.cpp)
 endif()
 target_include_directories(hydra_core PUBLIC src)
@@ -81,6 +83,38 @@ add_executable(emurun tools/emurun.cpp)
 target_link_libraries(emurun PRIVATE hydra_core)
 target_compile_options(emurun PRIVATE -Wall -Wextra)
 
+add_executable(patchlibrarytest tools/patchlibrarytest.cpp)
+target_link_libraries(patchlibrarytest PRIVATE hydra_core)
+target_compile_options(patchlibrarytest PRIVATE -Wall -Wextra)
+
+add_executable(initbodytest tools/initbodytest.cpp)
+target_link_libraries(initbodytest PRIVATE hydra_core)
+target_compile_options(initbodytest PRIVATE -Wall -Wextra)
+
+add_executable(paneldiag tools/paneldiag.cpp)
+target_link_libraries(paneldiag PRIVATE hydra_core)
+target_compile_options(paneldiag PRIVATE -Wall -Wextra)
+
+add_executable(encoderstats tools/encoderstats.cpp)
+target_link_libraries(encoderstats PRIVATE hydra_core)
+target_compile_options(encoderstats PRIVATE -Wall -Wextra)
+
+add_executable(bootdiagtest tools/bootdiagtest.cpp)
+target_link_libraries(bootdiagtest PRIVATE hydra_core)
+target_compile_options(bootdiagtest PRIVATE -Wall -Wextra)
+
+add_executable(loadnosavetest tools/loadnosavetest.cpp)
+target_link_libraries(loadnosavetest PRIVATE hydra_core)
+target_compile_options(loadnosavetest PRIVATE -Wall -Wextra)
+
+add_executable(flashimagetest tools/flashimagetest.cpp)
+target_link_libraries(flashimagetest PRIVATE hydra_core)
+target_compile_options(flashimagetest PRIVATE -Wall -Wextra)
+
+add_executable(panelstoretest tools/panelstoretest.cpp)
+target_link_libraries(panelstoretest PRIVATE hydra_core)
+target_compile_options(panelstoretest PRIVATE -Wall -Wextra)
+
 add_executable(banksavetest tools/banksavetest.cpp)
 target_link_libraries(banksavetest PRIVATE hydra_core)
 target_compile_options(banksavetest PRIVATE -Wall -Wextra)
@@ -110,7 +144,7 @@ if (HYDRA_BUILD_PLUGIN AND EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/external/JUCE/CMak
         plugin/HydraProcessor.cpp
         plugin/HydraEditor.cpp
         plugin/PanelView.cpp
-        plugin/PatchBrowser.cpp)
+        plugin/LibraryBrowser.cpp)
     target_include_directories(Sydrahynth PRIVATE plugin)
     target_compile_definitions(Sydrahynth PUBLIC
         JUCE_WEB_BROWSER=0

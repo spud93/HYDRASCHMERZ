@@ -6,7 +6,7 @@
 #include <juce_audio_utils/juce_audio_utils.h>
 
 #include "PanelView.h"
-#include "PatchBrowser.h"
+#include "LibraryBrowser.h"
 
 class HydraProcessor;
 
@@ -27,7 +27,7 @@ private:
 };
 
 // The editor: a status bar (emulator status, firmware file) above the patch
-// browser and the emulated front panel.
+// library and the emulated front panel.
 class HydraEditor : public juce::AudioProcessorEditor, private juce::Timer {
 public:
     explicit HydraEditor(HydraProcessor& owner);
@@ -49,10 +49,10 @@ private:
 
     HydraProcessor& processor_;
     juce::Label title_, firmware_, status_;
-    juce::TextButton chooseFirmware_{"Firmware..."}, togglePatches_{"Patches"}, toggleKeyboard_{"Keyboard"};
+    juce::TextButton chooseFirmware_{"Firmware..."}, togglePatches_{"Library"}, toggleKeyboard_{"Keyboard"};
     juce::ComboBox latency_;
     std::unique_ptr<juce::FileChooser> chooser_;
-    PatchBrowser browser_;
+    LibraryBrowser browser_;
     PanelView panel_;
     juce::MidiKeyboardComponent keyboard_;
     PanelConstrainer constrainer_;

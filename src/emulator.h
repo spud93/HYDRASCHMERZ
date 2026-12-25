@@ -73,12 +73,19 @@ public:
     // as of the next pause between run chunks. Waits up to `timeoutMs`.
     std::vector<Machine::Config::FlashBlock> captureFlash(int timeoutMs = 2000);
 
+    // The firmware's own "Init" patch (a copy of the body in its bank cache), for loading as the
+    // starting sound; false while the instrument is not running or has no such patch.
+    bool initPatch(Patch& out) const;
+
     // Sends patches to a bank (0 = A ... 4 = E) over the instrument's MIDI input
     // as a librarian would, each into its own slot, and saves them. Runs on the
     // emulator thread, unpaced and muted (about 3 x real time; a full bank takes
     // about a minute and a half). Returns false if the emulator is not running or
     // an upload is already under way.
-    bool uploadPatches(std::vector<Patch> patches, int bank);
+    // With `save` false the patches are sent without the save message: whether the
+    // firmware then loads them as the current sound without storing them is what
+    // tools/loadnosavetest checks.
+    bool uploadPatches(std::vector<Patch> patches, int bank, bool save = true);
     bool uploading() const { return uploading_.load(std::memory_order_acquire); }
     // Patches done and in total (approximate while uploading).
     std::pair<std::size_t, std::size_t> uploadProgress() const;

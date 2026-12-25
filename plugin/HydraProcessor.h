@@ -8,8 +8,12 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_audio_utils/juce_audio_utils.h>
 
+#include <functional>
+#include <optional>
+
 #include "cc_map.h"
 #include "emulator.h"
+#include "patch_library.h"
 
 // The plugin: an emulated Hydrasynth Desktop (hydra::Emulator) as an instrument.
 // MIDI goes to the instrument's MIDI input, the host parameters are its MIDI
@@ -58,18 +62,16 @@ public:
     bool browserVisible() const;
     void setBrowserVisible(bool visible);
     juce::AudioParameterFloat& outputGain() { return *outputGain_; }
-    // Sends the patches of a .hydra bank (or a single .patch) to a bank (0 = A
-    // ... 4 = E) of the instrument over its MIDI input. Returns an error message,
-    // or an empty string once the upload is under way (see statusText()).
-    juce::String loadBank(const juce::File& file, int bank);
-    // Writes the patches the instrument holds in a bank (0 = A ... 4 = E) to a
-    // .hydra file (blank slots are left out). Returns an error message, or an
-    // empty string once the file is written.
-    juce::String saveBank(const juce::File& file, int bank) const;
-    // The instrument's patches and the current one (see Emulator::readPatches),
-    // and selecting one by program change.
-    bool readPatches(hydra::Emulator::Patches& out, std::uint64_t& generation) const;
-    void selectPatch(int bank, int slot);
+    // The patch library: data sources (folders and .hydra banks) that are browsed and
+    // searched; see hydra::PatchLibrary. Message thread only.
+    hydra::PatchLibrary& library() { return library_; }
+    // Loads a library patch as the instrument's current sound. The firmware only
+    // plays a stored patch, so it is stored in a reserved scratch slot (bank E, slot
+    // 128) and that slot is selected; this takes about two seconds, muted while the
+    // patch is sent. Requests that arrive meanwhile are coalesced to the latest.
+    // Returns an error message, or an empty string.
+    juce::String loadLibraryPatch(const hydra::PatchLibrary::Entry& entry);
+    static constexpr int kScratchBank = 4, kScratchSlot = 127;  // E128
     // The emulated front panel (no-ops while no emulator runs).
     void panelInput(const hydra::Emulator::PanelInput& input);
     bool readPanel(hydra::FrontPanel::Lights& out, std::uint64_t& generation) const;
@@ -87,8 +89,25 @@ private:
     std::size_t targetFill() const;
     void applyLatency();
 
+    // Sends the requested library patch to the scratch slot and selects it (100 ms timer).
+    void loadTick();
+    struct LoadTimer : juce::Timer {
+        std::function<void()> tick;
+        void timerCallback() override {
+            if (tick)
+                tick();
+        }
+    };
+
     juce::ApplicationProperties settings_;
     juce::MidiKeyboardState midiKeyboardState_;
+    hydra::PatchLibrary library_;
+    std::optional<hydra::Patch> wanted_;  // the latest patch asked for, not yet sent
+    std::optional<hydra::Patch> lastLoaded_;  // the last library patch loaded; saved with the project and sent again after boot
+    bool startSoundDecided_ = false;       // the sound to start on has been chosen (see loadTick)
+    int loadStage_ = 0;                   // 0 idle, 1 uploading, 2 waiting for the store to finish
+    int waitTicks_ = 0;
+    LoadTimer loadTimer_;
 
     std::array<juce::AudioParameterInt*, ccmap::kEntries.size()> ccParameters_{};
     std::array<std::atomic<bool>, ccmap::kEntries.size()> ccDirty_{};

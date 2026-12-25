@@ -23,7 +23,8 @@ std::map<std::pair<int, int>, std::int16_t> initialSystemSettings() { return {{{
 }  // namespace
 
 HydraProcessor::HydraProcessor()
-    : AudioProcessor(BusesProperties().withOutput("Output", juce::AudioChannelSet::stereo(), true)) {
+    : AudioProcessor(BusesProperties().withOutput("Output", juce::AudioChannelSet::stereo(), true)),
+      library_(hydra::PatchLibrary::defaultRoot()) {
     settings_.setStorageParameters(settingsOptions());
     for (std::size_t i = 0; i < ccmap::kEntries.size(); ++i) {
         const auto& entry = ccmap::kEntries[i];
@@ -37,9 +38,12 @@ HydraProcessor::HydraProcessor()
                                                 juce::NormalisableRange<float>(-24.0f, 24.0f, 0.1f), 0.0f,
                                                 juce::AudioParameterFloatAttributes().withLabel("dB"));
     addParameter(outputGain_);
+    loadTimer_.tick = [this] { loadTick(); };
+    loadTimer_.startTimer(100);
 }
 
 HydraProcessor::~HydraProcessor() {
+    loadTimer_.stopTimer();
     const std::lock_guard life(lifeMutex_);
     std::unique_ptr<hydra::Emulator> emulator;
     {
@@ -77,6 +81,8 @@ void HydraProcessor::setFirmwareFile(const juce::File& file) {
 
 void HydraProcessor::restartEmulator(std::vector<hydra::Machine::Config::FlashBlock> flash) {
     const std::lock_guard life(lifeMutex_);
+    startSoundDecided_ = false;  // the new instrument chooses its starting sound again (see loadTick)
+    loadStage_ = 0;
     pendingFlash_ = flash;
     hydra::Emulator::Config config;
     config.firmwarePath = firmwareFile().getFullPathName().toStdString();
@@ -218,6 +224,15 @@ void HydraProcessor::getStateInformation(juce::MemoryBlock& destData) {
         state.setProperty("cc" + juce::String(ccmap::kEntries[i].cc), ccParameters_[i]->get(), nullptr);
     state.setProperty("outputGainDb", outputGain_->get(), nullptr);
 
+    if (lastLoaded_) {
+        // The patch itself, not the flash copy: a patch restored from flash loses part of its
+        // 2.x extension, so after the next boot it is sent again like any library load.
+        juce::ValueTree child("lastPatch");
+        child.setProperty("name", juce::String::fromUTF8(lastLoaded_->name.c_str()), nullptr);
+        child.setProperty("data", juce::MemoryBlock(lastLoaded_->body.data(), lastLoaded_->body.size()).toBase64Encoding(), nullptr);
+        state.appendChild(child, nullptr);
+    }
+
     const std::lock_guard life(lifeMutex_);
     std::vector<hydra::Machine::Config::FlashBlock> flash;
     if (emulator_ && emulator_->state() == hydra::Emulator::State::Running)
@@ -259,7 +274,20 @@ void HydraProcessor::setStateInformation(const void* data, int sizeInBytes) {
     restoringState_ = false;
 
     std::vector<hydra::Machine::Config::FlashBlock> flash;
+    lastLoaded_.reset();
     for (const auto& child : state) {
+        if (child.hasType("lastPatch")) {
+            juce::MemoryBlock body;
+            if (body.fromBase64Encoding(child.getProperty("data").toString()) && (body.getSize() == 1762 || body.getSize() == 2786)) {
+                hydra::Patch patch;
+                patch.slot = kScratchSlot;
+                patch.name = child.getProperty("name").toString().toStdString();
+                patch.body.assign(static_cast<const std::uint8_t*>(body.getData()), static_cast<const std::uint8_t*>(body.getData()) + body.getSize());
+                lastLoaded_ = patch;
+                wanted_ = std::move(patch);  // sent once the instrument is running
+            }
+            continue;
+        }
         if (!child.hasType("flash"))
             continue;
         juce::MemoryBlock compressed;
@@ -295,47 +323,56 @@ juce::String HydraProcessor::statusText() const {
            " ms | underruns " + juce::String(static_cast<juce::int64>(emulator.underruns()));
 }
 
-juce::String HydraProcessor::loadBank(const juce::File& file, int bank) {
-    std::vector<hydra::Patch> patches;
+juce::String HydraProcessor::loadLibraryPatch(const hydra::PatchLibrary::Entry& entry) {
     try {
-        patches = hydra::loadPatches(file.getFullPathName().toStdString());
+        hydra::Patch patch = library_.load(entry);
+        patch.slot = kScratchSlot;
+        lastLoaded_ = patch;
+        wanted_ = std::move(patch);
     } catch (const std::exception& e) {
-        return "Cannot read " + file.getFileName() + ": " + e.what();
-    }
-    if (patches.empty())
-        return file.getFileName() + " contains no patches";
-    const std::lock_guard life(lifeMutex_);
-    if (!emulator_ || !emulator_->uploadPatches(std::move(patches), bank))
-        return "The instrument is not ready (still starting, or already receiving patches)";
-    return {};
-}
-
-juce::String HydraProcessor::saveBank(const juce::File& file, int bank) const {
-    std::vector<hydra::Patch> patches;
-    {
-        const std::lock_guard life(lifeMutex_);
-        if (!emulator_ || !emulator_->readBank(bank, patches))
-            return "The instrument is not ready yet";
-    }
-    if (patches.empty())
-        return "Bank " + juce::String::charToString(static_cast<juce::juce_wchar>('A' + bank)) + " has no patches to save";
-    try {
-        hydra::savePatches(file.getFullPathName().toStdString(), patches);
-    } catch (const std::exception& e) {
-        return "Cannot save " + file.getFileName() + ": " + e.what();
+        return "Cannot load " + juce::String(entry.name) + ": " + e.what();
     }
     return {};
 }
 
-bool HydraProcessor::readPatches(hydra::Emulator::Patches& out, std::uint64_t& generation) const {
+void HydraProcessor::loadTick() {
     const std::lock_guard life(lifeMutex_);
-    return emulator_ && emulator_->readPatches(out, generation);
-}
-
-void HydraProcessor::selectPatch(int bank, int slot) {
-    const std::lock_guard life(lifeMutex_);
-    if (emulator_)
-        emulator_->selectPatch(bank, slot);
+    if (!emulator_ || emulator_->state() != hydra::Emulator::State::Running)
+        return;
+    if (!startSoundDecided_) {
+        // A fresh instrument has no sound; a project that loaded a library patch has asked for
+        // it again (wanted_). Otherwise start on the firmware's own Init patch.
+        startSoundDecided_ = true;
+        hydra::Patch init;
+        if (!wanted_ && !lastLoaded_ && emulator_->initPatch(init)) {
+            init.slot = kScratchSlot;
+            wanted_ = std::move(init);
+        }
+    }
+    if (emulator_->uploading()) {
+        loadStage_ = 1;
+        return;
+    }
+    if (loadStage_ == 1) {  // the upload has finished; give the firmware time to finish storing
+        loadStage_ = 2;
+        waitTicks_ = 15;
+        return;
+    }
+    if (loadStage_ == 2) {
+        if (wanted_)
+            loadStage_ = 0;  // a newer request arrived: start over with it
+        else if (--waitTicks_ > 0)
+            return;
+        else {
+            emulator_->selectPatch(kScratchBank, kScratchSlot);
+            loadStage_ = 0;
+            return;
+        }
+    }
+    if (wanted_ && emulator_->uploadPatches({*wanted_}, kScratchBank, true)) {
+        wanted_.reset();
+        loadStage_ = 1;
+    }
 }
 
 void HydraProcessor::panelInput(const hydra::Emulator::PanelInput& input) {

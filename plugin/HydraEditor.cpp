@@ -22,7 +22,7 @@ HydraEditor::HydraEditor(HydraProcessor& owner)
     latency_.onChange = [this] { processor_.setLatencyChoice(latency_.getSelectedId() - 1); };
     addAndMakeVisible(latency_);
     togglePatches_.setClickingTogglesState(true);
-    togglePatches_.setTooltip("Show or hide the patch browser");
+    togglePatches_.setTooltip("Show or hide the patch library");
     togglePatches_.onClick = [this] { showBrowser(togglePatches_.getToggleState(), true); };
     addAndMakeVisible(togglePatches_);
     toggleKeyboard_.setClickingTogglesState(true);
