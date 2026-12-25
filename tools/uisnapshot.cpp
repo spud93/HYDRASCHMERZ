@@ -39,6 +39,7 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "usage: %s <out-prefix> [knob-notches...]\n", argv[0]);
         return 2;
     }
+    std::setvbuf(stdout, nullptr, _IOLBF, 0);
     juce::ScopedJuceInitialiser_GUI juce;
     HydraProcessor plugin;
     const bool libraryWasShown = plugin.browserVisible();
@@ -69,8 +70,14 @@ int main(int argc, char** argv) {
     if (const char* size = std::getenv("SIZE")) {  // a window size the host picked, whatever the editor would like: WIDTHxHEIGHT
         const auto parts = juce::StringArray::fromTokens(size, "x", "");
         std::printf("before SIZE: editor %dx%d\n", editor->getWidth(), editor->getHeight());
-        editor->setBounds(0, 0, parts[0].getIntValue(), parts[1].getIntValue());
+        editor->setBoundsConstrained({0, 0, parts[0].getIntValue(), parts[1].getIntValue()});  // as a host's resize does
         std::printf("after SIZE: editor %dx%d\n", editor->getWidth(), editor->getHeight());
+        for (const auto& proposal : {juce::Rectangle<int>(0, 0, 2360, 1430), juce::Rectangle<int>(0, 0, 1500, 900), juce::Rectangle<int>(0, 0, 2000, 700)}) {
+            auto b = proposal;  // a corner drag proposing this size: what the constrainer makes of it
+            editor->getConstrainer()->checkBounds(b, editor->getBounds(), juce::Rectangle<int>(0, 0, 4000, 3000), false, false, true, true);
+            const double aspect = static_cast<double>(b.getWidth() - (plugin.browserVisible() ? 270 : 0)) / (b.getHeight() - 36);
+            std::printf("  proposal %dx%d -> %dx%d (synth+piano proportions %.3f)\n", proposal.getWidth(), proposal.getHeight(), b.getWidth(), b.getHeight(), aspect);
+        }
     }
     pump(500);
     const juce::String prefix(argv[1]);

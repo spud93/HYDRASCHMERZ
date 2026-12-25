@@ -11,14 +11,16 @@
 
 class HydraProcessor;
 
-// The window's size limits, and the window size that suits a panel width. The window is not forced to
-// the panel's proportions: some hosts keep the size the user dragged to whatever a plugin asks for,
-// and a window that disagrees with its plugin is clipped. The panel is fitted into whatever it is given.
+// Keeps the window's proportions when it is resized: the synth (or the synth and the piano under it,
+// when that is open) keeps a fixed aspect ratio, whichever edge or corner is dragged; the top bar and
+// the library are fixed extras.
 class PanelConstrainer : public juce::ComponentBoundsConstrainer {
 public:
     void setLayout(int extraWidth, int extraHeight, double aspect, int minPanelWidth, int maxPanelWidth);
     // The window size for a panel width.
     juce::Point<int> sizeFor(int panelWidth) const;
+    void checkBounds(juce::Rectangle<int>& bounds, const juce::Rectangle<int>& previous, const juce::Rectangle<int>& limits,
+                     bool isStretchingTop, bool isStretchingLeft, bool isStretchingBottom, bool isStretchingRight) override;
 
 private:
     int extraWidth_ = 0, extraHeight_ = 0, minPanelWidth_ = 700, maxPanelWidth_ = 2400;
@@ -37,7 +39,9 @@ public:
 
 private:
     static constexpr int kBarHeight = 36, kBrowserWidth = 270, kTitleWidth = 150;
-    static constexpr int kKeyboardHeight = 112, kKeyboardGrowth = 150;  // the piano may grow by this much with spare height
+    // The piano under the synth is this share of the synth's width tall (a fixed proportion, so that the two scale together).
+    static constexpr double kPianoShare = 112.0 / 1740.0;
+    double blockAspect() const;  // width over height of the synth, with the piano if it is open
 
     void timerCallback() override;
     void chooseFirmware();
@@ -56,4 +60,5 @@ private:
     juce::MidiKeyboardComponent keyboard_;
     PanelConstrainer constrainer_;
     int keyboardRestorePanelWidth_ = -1;
+    bool resyncPending_ = false;
 };

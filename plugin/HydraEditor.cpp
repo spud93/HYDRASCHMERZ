@@ -77,9 +77,36 @@ juce::Point<int> PanelConstrainer::sizeFor(int panelWidth) const {
     return {panelWidth + extraWidth_, static_cast<int>(std::lround(panelWidth / aspect_)) + extraHeight_};
 }
 
+void PanelConstrainer::checkBounds(juce::Rectangle<int>& bounds, const juce::Rectangle<int>&, const juce::Rectangle<int>&,
+                                   bool isStretchingTop, bool isStretchingLeft, bool isStretchingBottom, bool isStretchingRight) {
+    // The panel width the drag asks for: from the width when a side is dragged, from the height when the top
+    // or bottom is; for a corner (or a host's resize request, which names no edge) the size on the aspect
+    // ratio's line nearest to the one proposed (stateless, so the steps of a drag do not fight).
+    const bool horizontal = isStretchingLeft || isStretchingRight, vertical = isStretchingTop || isStretchingBottom;
+    const int fromWidth = bounds.getWidth() - extraWidth_;
+    const int fromHeight = static_cast<int>(std::lround((bounds.getHeight() - extraHeight_) * aspect_));
+    int panelWidth = fromWidth;
+    if (vertical && !horizontal)
+        panelWidth = fromHeight;
+    else if (vertical == horizontal) {
+        const double a2 = aspect_ * aspect_;
+        panelWidth = static_cast<int>(std::lround((fromWidth + fromHeight / a2) / (1.0 + 1.0 / a2)));
+    }
+    panelWidth = std::clamp(panelWidth, minPanelWidth_, maxPanelWidth_);
+    const juce::Point<int> size = sizeFor(panelWidth);
+    // Keep the edges that are not dragged where they are.
+    const int x = isStretchingLeft ? bounds.getRight() - size.x : bounds.getX();
+    const int y = isStretchingTop ? bounds.getBottom() - size.y : bounds.getY();
+    bounds = {x, y, size.x, size.y};
+}
+
+double HydraEditor::blockAspect() const {
+    const double panelAspect = PanelView::kCanvasWidth / PanelView::kCanvasHeight;
+    return keyboard_.isVisible() ? 1.0 / (1.0 / panelAspect + kPianoShare) : panelAspect;
+}
+
 void HydraEditor::updateResizeLimits() {
-    constrainer_.setLayout(browser_.isVisible() ? kBrowserWidth : 0, kBarHeight + (keyboard_.isVisible() ? kKeyboardHeight : 0),
-                           PanelView::kCanvasWidth / PanelView::kCanvasHeight, 700, 2400);
+    constrainer_.setLayout(browser_.isVisible() ? kBrowserWidth : 0, kBarHeight, blockAspect(), 700, 2400);
 }
 
 void HydraEditor::showKeyboard(bool visible, bool resizeWindow) {
@@ -87,14 +114,15 @@ void HydraEditor::showKeyboard(bool visible, bool resizeWindow) {
     if (keyboard_.isVisible() == visible && resizeWindow)
         return;
     const int browserWidth = browser_.isVisible() ? kBrowserWidth : 0;
+    const double before = blockAspect();
     if (visible)
         keyboardRestorePanelWidth_ = getWidth() - browserWidth;
     keyboard_.setVisible(visible);
     updateResizeLimits();
     if (resizeWindow) {
-        const int panelWidth = visible
-            ? std::max(700, keyboardRestorePanelWidth_ - static_cast<int>(std::lround(kKeyboardHeight * PanelView::kCanvasWidth / PanelView::kCanvasHeight)))
-            : (keyboardRestorePanelWidth_ > 0 ? keyboardRestorePanelWidth_ : getWidth() - browserWidth);
+        // Opening the piano keeps the window's height (the width shrinks to the new proportions); closing restores the width.
+        const int panelWidth = visible ? std::max(700, static_cast<int>(std::lround(keyboardRestorePanelWidth_ * blockAspect() / before)))
+                                       : (keyboardRestorePanelWidth_ > 0 ? keyboardRestorePanelWidth_ : getWidth() - browserWidth);
         const auto size = constrainer_.sizeFor(panelWidth);
         setSize(size.x, size.y);
         if (visible)
@@ -149,24 +177,40 @@ void HydraEditor::resized() {
     firmware_.setBounds(bar);
     if (browser_.isVisible())
         browser_.setBounds(area.removeFromLeft(kBrowserWidth));
-    // The panel keeps its proportions and takes the width it is given when the height allows. Spare height goes
-    // to the piano first (taller keys, up to a limit); what is still left is split above and below the panel.
-    const double aspect = PanelView::kCanvasWidth / PanelView::kCanvasHeight;
+    // The synth keeps its proportions, with the piano under it (a fixed share of its width) when that is open, and
+    // takes the width it is given. The window is held to those proportions by the constrainer, but a host may
+    // give another size, so if the block does not fit the height it is scaled down, and spare room is shared
+    // above and below it.
+    const double panelAspect = PanelView::kCanvasWidth / PanelView::kCanvasHeight;
     const bool piano = keyboard_.isVisible();
-    int pianoHeight = piano ? kKeyboardHeight : 0;
-    int panelWidth = area.getWidth(), panelHeight = static_cast<int>(std::lround(panelWidth / aspect));
-    if (panelHeight + pianoHeight > area.getHeight()) {  // too short: the height decides
-        panelHeight = std::max(0, area.getHeight() - pianoHeight);
-        panelWidth = static_cast<int>(std::lround(panelHeight * aspect));
-    } else if (piano) {
-        pianoHeight += std::min(area.getHeight() - panelHeight - pianoHeight, kKeyboardGrowth);
+    int panelWidth = area.getWidth(), panelHeight = static_cast<int>(std::lround(panelWidth / panelAspect));
+    int pianoHeight = piano ? static_cast<int>(std::lround(panelWidth * kPianoShare)) : 0;
+    if (panelHeight + pianoHeight > area.getHeight()) {
+        const double scale = static_cast<double>(std::max(1, area.getHeight())) / (panelHeight + pianoHeight);
+        panelWidth = static_cast<int>(std::lround(panelWidth * scale));
+        panelHeight = static_cast<int>(std::lround(panelHeight * scale));
+        pianoHeight = piano ? static_cast<int>(std::lround(panelWidth * kPianoShare)) : 0;
     }
-    const int spare = std::max(0, area.getHeight() - panelHeight - pianoHeight);
-    panel_.setBounds(area.getX() + (area.getWidth() - panelWidth) / 2, area.getY() + spare / 2, panelWidth, panelHeight);
+    const int top = area.getY() + std::max(0, area.getHeight() - panelHeight - pianoHeight) / 2;
+    const int left = area.getX() + (area.getWidth() - panelWidth) / 2;
+    panel_.setBounds(left, top, panelWidth, panelHeight);
     if (piano) {
-        keyboard_.setBounds(area.removeFromBottom(pianoHeight).reduced(10, 6));
+        keyboard_.setBounds(juce::Rectangle<int>(left, top + panelHeight, panelWidth, pianoHeight).reduced(10, 6));
         // 128 notes are 75 white keys: the keys fill the width.
         keyboard_.setKeyWidth(static_cast<float>(keyboard_.getWidth()) / 75.0f);
+    }
+
+    // When the host resized the window, JUCE's wrapper fits the editor to the constrained size and does not tell the
+    // host, which keeps the size that was dragged: ask it to follow the editor.
+    if (!resyncPending_ && getParentComponent() != nullptr) {
+        resyncPending_ = true;
+        juce::MessageManager::callAsync([safe = juce::Component::SafePointer<HydraEditor>(this)] {
+            if (safe == nullptr)
+                return;
+            safe->resyncPending_ = false;
+            if (auto* parent = safe->getParentComponent())
+                parent->childBoundsChanged(safe.getComponent());
+        });
     }
 }
 
