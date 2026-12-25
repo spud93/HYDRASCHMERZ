@@ -1,5 +1,12 @@
 cmake_minimum_required(VERSION 3.25)
-project(sydrahynth VERSION 0.1.0 LANGUAGES C CXX)
+project(sydrahynth VERSION 0.2.0 LANGUAGES C CXX)  # the one place the version is set: bundle, UI and changelog follow it
+
+# generated/BuildInfo.h: the version and the git description of the build (tag, commits since, hash, -dirty).
+set(HYDRA_BUILD_INFO ${CMAKE_BINARY_DIR}/generated/BuildInfo.h)
+set(HYDRA_BUILD_INFO_COMMAND ${CMAKE_COMMAND} -DSRC=${CMAKE_SOURCE_DIR} -DOUT=${HYDRA_BUILD_INFO} -DVERSION=${PROJECT_VERSION}
+    -P ${CMAKE_SOURCE_DIR}/cmake/BuildInfo.cmake)
+execute_process(COMMAND ${HYDRA_BUILD_INFO_COMMAND})  # so the file exists before anything compiles
+add_custom_target(HydraBuildInfo ALL COMMAND ${HYDRA_BUILD_INFO_COMMAND} BYPRODUCTS ${HYDRA_BUILD_INFO})
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -153,7 +160,8 @@ if (HYDRA_BUILD_PLUGIN AND EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/external/JUCE/CMak
         plugin/HydraEditor.cpp
         plugin/PanelView.cpp
         plugin/LibraryBrowser.cpp)
-    target_include_directories(HYDRASCHMERZ PRIVATE plugin)
+    target_include_directories(HYDRASCHMERZ PRIVATE plugin ${CMAKE_BINARY_DIR}/generated)
+    add_dependencies(HYDRASCHMERZ HydraBuildInfo)
     target_compile_definitions(HYDRASCHMERZ PUBLIC
         JUCE_WEB_BROWSER=0
         JUCE_USE_CURL=0
@@ -175,13 +183,15 @@ if (HYDRA_BUILD_PLUGIN AND EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/external/JUCE/CMak
 
     # Opens the plugin's editor headlessly and writes PNG snapshots (tools/uisnapshot.cpp).
     add_executable(uisnapshot tools/uisnapshot.cpp plugin/HydraProcessor.cpp plugin/HydraEditor.cpp plugin/PanelView.cpp plugin/LibraryBrowser.cpp)
-    target_include_directories(uisnapshot PRIVATE plugin)
+    target_include_directories(uisnapshot PRIVATE plugin ${CMAKE_BINARY_DIR}/generated)
+    add_dependencies(uisnapshot HydraBuildInfo)
     target_compile_definitions(uisnapshot PRIVATE JUCE_MODAL_LOOPS_PERMITTED=1 JucePlugin_Name="HYDRASCHMERZ" JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
     target_link_libraries(uisnapshot PRIVATE hydra_core HydraAssets juce::juce_audio_processors juce::juce_audio_utils juce::juce_gui_basics juce::juce_recommended_config_flags)
 
     # Timing tests: MIDI timestamps and host clock (tools/synctest.cpp).
     add_executable(synctest tools/synctest.cpp plugin/HydraProcessor.cpp plugin/HydraEditor.cpp plugin/PanelView.cpp plugin/LibraryBrowser.cpp)
-    target_include_directories(synctest PRIVATE plugin)
+    target_include_directories(synctest PRIVATE plugin ${CMAKE_BINARY_DIR}/generated)
+    add_dependencies(synctest HydraBuildInfo)
     target_compile_definitions(synctest PRIVATE JUCE_MODAL_LOOPS_PERMITTED=1 JucePlugin_Name="HYDRASCHMERZ" JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
     target_link_libraries(synctest PRIVATE hydra_core HydraAssets juce::juce_audio_processors juce::juce_audio_utils juce::juce_gui_basics juce::juce_recommended_config_flags)
 endif()

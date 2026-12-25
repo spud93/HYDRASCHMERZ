@@ -52,7 +52,7 @@ private:
 
     HydraProcessor& processor_;
     void showLatencyMenu();
-    juce::Label firmware_, status_;
+    juce::Label firmware_, status_, version_;
     art::Button chooseFirmware_{"firmware"}, togglePatches_{"library"}, toggleKeyboard_{"keyboard"}, latency_{"latency"};
     std::unique_ptr<juce::FileChooser> chooser_;
     LibraryBrowser browser_;

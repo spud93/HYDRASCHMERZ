@@ -1,5 +1,7 @@
 #include "HydraEditor.h"
 
+#include "BuildInfo.h"
+
 #include <algorithm>
 #include <cmath>
 
@@ -12,6 +14,13 @@ HydraEditor::HydraEditor(HydraProcessor& owner)
         addAndMakeVisible(*label);
     firmware_.setFont(juce::Font(art::font(12)));
     firmware_.setColour(juce::Label::textColourId, art::kOrange);
+    // The version, dim, at the left of the status: "v0.2.0" and, as the tooltip, the build (git describe).
+    version_.setText("v" HYDRA_VERSION, juce::dontSendNotification);
+    version_.setFont(juce::Font(art::font(11, 1, 0.04f)));
+    version_.setColour(juce::Label::textColourId, art::kFaint);
+    version_.setJustificationType(juce::Justification::centredRight);
+    version_.setTooltip("HYDRASCHMERZ " HYDRA_VERSION " (build " HYDRA_BUILD ")");
+    addAndMakeVisible(version_);
     status_.setFont(juce::Font(art::font(12, 1, 0.02f)));
     status_.setColour(juce::Label::textColourId, art::kDim);
     status_.setJustificationType(juce::Justification::centredRight);
@@ -173,6 +182,8 @@ void HydraEditor::resized() {
     bar.removeFromRight(6);
     latency_.setBounds(bar.removeFromRight(juce::roundToInt(art::textWidth(art::font(12.5f, 1, 0.02f), "Latency 46 ms")) + 12 + 32));
     bar.removeFromRight(14);
+    version_.setBounds(bar.removeFromRight(juce::roundToInt(art::textWidth(art::font(11, 1, 0.04f), "v00.0.00")) + 12));
+    bar.removeFromRight(2);
     status_.setBounds(bar.removeFromRight(juce::roundToInt(art::textWidth(art::font(12, 1, 0.02f), "Running     Latency 46.4 ms     Underruns 99999")) + 12));
     firmware_.setBounds(bar);
     if (browser_.isVisible())
