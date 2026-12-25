@@ -5,6 +5,7 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_audio_utils/juce_audio_utils.h>
 
+#include "ArtWidgets.h"
 #include "PanelView.h"
 #include "LibraryBrowser.h"
 
@@ -37,7 +38,7 @@ public:
     void resized() override;
 
 private:
-    static constexpr int kBarHeight = 36, kBrowserWidth = 270;
+    static constexpr int kBarHeight = 36, kBrowserWidth = 270, kTitleWidth = 150;
     static constexpr int kKeyboardHeight = 112;
 
     void timerCallback() override;
@@ -48,9 +49,9 @@ private:
     void updateResizeLimits();
 
     HydraProcessor& processor_;
-    juce::Label title_, firmware_, status_;
-    juce::TextButton chooseFirmware_{"Firmware..."}, togglePatches_{"Library"}, toggleKeyboard_{"Keyboard"};
-    juce::ComboBox latency_;
+    void showLatencyMenu();
+    juce::Label firmware_, status_;
+    art::Button chooseFirmware_{"firmware"}, togglePatches_{"library"}, toggleKeyboard_{"keyboard"}, latency_{"latency"};
     std::unique_ptr<juce::FileChooser> chooser_;
     LibraryBrowser browser_;
     PanelView panel_;

@@ -2,6 +2,8 @@
 
 #include <HydraAssets.h>
 
+#include "ArtWidgets.h"
+
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -233,6 +235,8 @@ void glowText(juce::Graphics& g, const juce::String& text, juce::Rectangle<float
 // left, clockwise), checked against the firmware's arp edit page.
 int arpSlot(int sw, int position) { return sw == hydra::FrontPanel::kArpOctave ? position + 4 : position; }
 }  // namespace
+
+juce::FillType panelTextureFill(float x, float y) { return textureFill(x, y); }
 
 PanelView::PanelView(HydraProcessor& processor)
     : processor_(processor), lights_(std::make_unique<hydra::FrontPanel::Lights>()) {
@@ -714,12 +718,18 @@ void PanelView::paintPads(juce::Graphics& g) {
         for (int column = 0; column < hydra::FrontPanel::kPadColumns; ++column) {
             const juce::Rectangle<float> r = padBounds(row, column);
             const std::uint32_t rgb = lights_->pads[static_cast<std::size_t>(row * hydra::FrontPanel::kPadColumns + column)];
-            const juce::Colour colour = ledColour(rgb, juce::Colour(0xff2a2f38));
+            // The firmware drives the LEDs at about a quarter of their range: keep its hue, show it at a visible level.
+            const int peak = std::max({static_cast<int>(rgb >> 16 & 0xFF), static_cast<int>(rgb >> 8 & 0xFF), static_cast<int>(rgb & 0xFF)});
+            const juce::Colour colour = peak == 0 ? juce::Colour(0xff3a3f48)
+                                                  : ledColour(rgb, juce::Colour(0xff3a3f48)).interpolatedWith(juce::Colour(static_cast<std::uint8_t>((rgb >> 16 & 0xFF) * 255 / peak),
+                                                        static_cast<std::uint8_t>((rgb >> 8 & 0xFF) * 255 / peak), static_cast<std::uint8_t>((rgb & 0xFF) * 255 / peak)), 0.8f);
             if (rgb != 0)
-                for (int i = 3; i > 0; --i) {
-                    g.setColour(colour.withAlpha(0.07f));
-                    g.fillRoundedRectangle(r.expanded(4.0f * static_cast<float>(i)), 9 + 3.0f * static_cast<float>(i));
+                for (int k = 3; k > 0; --k) {
+                    g.setColour(colour.withAlpha(0.10f));
+                    g.fillRoundedRectangle(r.expanded(4.0f * static_cast<float>(k)), 9 + 3.0f * static_cast<float>(k));
                 }
+            g.setColour(juce::Colour(0xff0b1018));  // opaque base: the cap picture is partly see-through
+            g.fillRoundedRectangle(r.expanded(4), 10);
             const std::size_t i = static_cast<std::size_t>(row * hydra::FrontPanel::kPadColumns + column);
             if (!padTint_[i].isValid() || padTintRgb_[i] != rgb) {
                 padTint_[i] = tintedPad(colour);

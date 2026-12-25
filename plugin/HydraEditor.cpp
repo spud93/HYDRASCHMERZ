@@ -8,20 +8,33 @@
 HydraEditor::HydraEditor(HydraProcessor& owner)
     : AudioProcessorEditor(owner), processor_(owner), browser_(owner), panel_(owner),
       keyboard_(owner.midiKeyboardState(), juce::MidiKeyboardComponent::horizontalKeyboard) {
-    title_.setText("HYDRASCHMERZ", juce::dontSendNotification);
-    title_.setFont(juce::FontOptions(18.0f, juce::Font::bold));
-    for (juce::Label* label : {&title_, &firmware_, &status_})
+    for (juce::Label* label : {&firmware_, &status_})
         addAndMakeVisible(*label);
-    status_.setColour(juce::Label::textColourId, juce::Colour(0xff9fb0c4));
+    firmware_.setFont(juce::Font(art::font(12)));
+    firmware_.setColour(juce::Label::textColourId, art::kOrange);
+    status_.setFont(juce::Font(art::font(12, 1, 0.02f)));
+    status_.setColour(juce::Label::textColourId, art::kDim);
+    status_.setJustificationType(juce::Justification::centredRight);
     addAndMakeVisible(chooseFirmware_);
+    chooseFirmware_.draw = [](juce::Graphics& g, juce::Rectangle<float> r, bool over, bool, bool) {
+        art::drawPillButton(g, r, "FIRMWARE", art::font(10.5f, 2, 0.14f), over, false);
+    };
     chooseFirmware_.onClick = [this] { chooseFirmware(); };
-    for (std::size_t i = 0; i < HydraProcessor::kLatencyFrames.size(); ++i)
-        latency_.addItem("Latency " + juce::String(std::lround(1000.0 * HydraProcessor::kLatencyFrames[i] / 44100.0)) + " ms",
-                         static_cast<int>(i) + 1);
-    latency_.setSelectedId(processor_.latencyChoice() + 1, juce::dontSendNotification);
+    latency_.draw = [this](juce::Graphics& g, juce::Rectangle<float> r, bool over, bool, bool) {
+        art::drawPillButton(g, r, "Latency " + juce::String(std::lround(1000.0 * HydraProcessor::kLatencyFrames[static_cast<std::size_t>(processor_.latencyChoice())] / 44100.0)) + " ms",
+                            art::font(12.5f, 1, 0.02f), over, false, juce::Justification::centredLeft, 12);
+        art::chevron(g, {r.getRight() - 14, r.getCentreY() - 1}, art::kSoft);
+    };
     latency_.setTooltip("How far the emulator runs ahead of the host. Lower is more direct; raise it if the audio crackles.");
-    latency_.onChange = [this] { processor_.setLatencyChoice(latency_.getSelectedId() - 1); };
+    latency_.onClick = [this] { showLatencyMenu(); };
     addAndMakeVisible(latency_);
+    togglePatches_.draw = [](juce::Graphics& g, juce::Rectangle<float> r, bool over, bool, bool on) {
+        art::drawPillButton(g, r, "LIBRARY", art::font(10.5f, 2, 0.14f), over, on, juce::Justification::centredLeft, 7 + 22 + 7);
+        art::patchMark(g, {r.getX() + 5, r.getCentreY() - 11}, art::kOrange);
+    };
+    toggleKeyboard_.draw = [](juce::Graphics& g, juce::Rectangle<float> r, bool over, bool, bool on) {
+        art::drawPillButton(g, r, "KEYBOARD", art::font(10.5f, 2, 0.14f), over, on);
+    };
     togglePatches_.setClickingTogglesState(true);
     togglePatches_.setTooltip("Show or hide the patch library");
     togglePatches_.onClick = [this] { showBrowser(togglePatches_.getToggleState(), true); };
@@ -130,31 +143,51 @@ void HydraEditor::showBrowser(bool visible, bool resizeWindow) {
 }
 
 void HydraEditor::paint(juce::Graphics& g) {
-    g.fillAll(juce::Colour(0xff1f1f1f));
-    g.setColour(juce::Colour(0xff101010));
+    g.setFillType(panelTextureFill(0, 0));
+    g.fillAll();
+    // The top bar: a faint sheen over near-black, with a shadow line under it.
+    g.setGradientFill(juce::ColourGradient(juce::Colour(0xff1d1d1f), 0, 0, juce::Colour(0xff161618), 0, static_cast<float>(kBarHeight), false));
     g.fillRect(0, 0, getWidth(), kBarHeight);
-    g.setColour(juce::Colour(0xff050607));
-    g.fillRect(0, kBarHeight - 1, getWidth(), 1);
+    g.setColour(juce::Colours::black.withAlpha(0.6f));
+    g.fillRect(0, kBarHeight, getWidth(), 1);
+    g.setColour(art::kInk);
+    g.setFont(juce::Font(art::font(15, 2, 0.16f)));
+    g.drawText("HYDRASCHMERZ", juce::Rectangle<int>(14, 0, kTitleWidth, kBarHeight), juce::Justification::centredLeft);
 }
 
 void HydraEditor::resized() {
     auto area = getLocalBounds();
     auto bar = area.removeFromTop(kBarHeight).reduced(8, 4);
-    title_.setBounds(bar.removeFromLeft(130));
-    togglePatches_.setBounds(bar.removeFromLeft(80));
-    toggleKeyboard_.setBounds(bar.removeFromLeft(92));
+    const auto pillWidth = [](const char* text) { return juce::roundToInt(art::textWidth(art::font(10.5f, 2, 0.14f), text)) + 24; };
+    bar.removeFromLeft(kTitleWidth + 14 + 6);
+    togglePatches_.setBounds(bar.removeFromLeft(pillWidth("LIBRARY") + 7 + 22 + 7 - 12));
+    bar.removeFromLeft(6);
+    toggleKeyboard_.setBounds(bar.removeFromLeft(pillWidth("KEYBOARD")));
     bar.removeFromLeft(12);
-    chooseFirmware_.setBounds(bar.removeFromRight(100));
-    bar.removeFromRight(8);
-    latency_.setBounds(bar.removeFromRight(140));
-    bar.removeFromRight(8);
-    status_.setBounds(bar.removeFromRight(300));
+    chooseFirmware_.setBounds(bar.removeFromRight(pillWidth("FIRMWARE")));
+    bar.removeFromRight(6);
+    latency_.setBounds(bar.removeFromRight(juce::roundToInt(art::textWidth(art::font(12.5f, 1, 0.02f), "Latency 46 ms")) + 12 + 32));
+    bar.removeFromRight(14);
+    status_.setBounds(bar.removeFromRight(juce::roundToInt(art::textWidth(art::font(12, 1, 0.02f), "Running     Latency 46.4 ms     Underruns 99999")) + 12));
     firmware_.setBounds(bar);
     if (browser_.isVisible())
         browser_.setBounds(area.removeFromLeft(kBrowserWidth));
     if (keyboard_.isVisible())
         keyboard_.setBounds(area.removeFromBottom(kKeyboardHeight).reduced(10, 6));
     panel_.setBounds(area);
+}
+
+void HydraEditor::showLatencyMenu() {
+    juce::PopupMenu menu;
+    for (std::size_t i = 0; i < HydraProcessor::kLatencyFrames.size(); ++i)
+        menu.addItem(static_cast<int>(i) + 1, "Latency " + juce::String(std::lround(1000.0 * HydraProcessor::kLatencyFrames[i] / 44100.0)) + " ms",
+                     true, static_cast<int>(i) == processor_.latencyChoice());
+    menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&latency_), [this](int choice) {
+        if (choice > 0) {
+            processor_.setLatencyChoice(choice - 1);
+            latency_.repaint();
+        }
+    });
 }
 
 void HydraEditor::timerCallback() {
@@ -166,7 +199,11 @@ void HydraEditor::timerCallback() {
                                              : "Firmware not found: " + file.getFullPathName(),
                       juce::dontSendNotification);
     chooseFirmware_.setTooltip(missing ? juce::String("Choose the firmware file") : "Firmware: " + file.getFullPathName());
-    status_.setText(processor_.statusText(), juce::dontSendNotification);
+    // "running | latency 13.6 ms | underruns 0" as "Running     Latency 13.6 ms     Underruns 0"
+    juce::StringArray parts = juce::StringArray::fromTokens(processor_.statusText(), "|", "");
+    for (auto& part : parts)
+        part = part.trim().substring(0, 1).toUpperCase() + part.trim().substring(1);
+    status_.setText(parts.joinIntoString("     "), juce::dontSendNotification);
 }
 
 void HydraEditor::chooseFirmware() {

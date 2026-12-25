@@ -6,6 +6,7 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
+#include "ArtWidgets.h"
 #include "patch_library.h"
 
 class HydraProcessor;
@@ -24,10 +25,12 @@ public:
 
     // Reads every source again and refreshes the lists.
     void refresh();
-    // Moves the selection by `delta` rows (the panel's PATCH knob and PREV / NEXT keys): the row
-    // scrolls into view and its patch is loaded, as if it had been clicked. With nothing
-    // selected the first row is the first stop.
+    // Moves the selection by `delta` rows (the panel's PATCH knob): the row scrolls into view
+    // and its patch is loaded, as if it had been clicked. With nothing selected the first row
+    // is the first stop. Stops at the ends.
     void step(int delta);
+    // The same, wrapping round the ends (the pill's arrows and the panel's PREV / NEXT keys).
+    void walk(int delta);
 
 private:
     int getNumRows() override { return static_cast<int>(shown_.size()); }
@@ -36,21 +39,34 @@ private:
 
     void rebuildSources();
     void applyFilter();
+    void showSourceMenu();
     void showMenu();
     void importFiles();
     void addSource(bool folder);
     void exportShown();
     void say(const juce::String& text);
+    juce::String sourceName(int id) const;
+    juce::String favouriteKey(const hydra::PatchLibrary::Entry& entry) const;
+    bool isFavourite(const hydra::PatchLibrary::Entry& entry) const { return favourites_.contains(favouriteKey(entry)); }
+    void loadFavourites();
+    void saveFavourites() const;
+    const hydra::PatchLibrary::Entry* selectedEntry() const;
+    void reloadSelected();
+    void toggleSelectedFavourite();
 
     HydraProcessor& processor_;
-    std::vector<std::filesystem::path> sourcePaths_;  // behind the source box: item id 2 + index
+    std::vector<std::filesystem::path> sourcePaths_;  // behind the source menu: id 2 + index
+    int sourceId_ = 1;                                // 1 = all sources
     std::vector<std::size_t> shown_;                  // indices into the library's entries
-    bool updating_ = false;
+    int selectedIndex_ = -1;                          // the library entry in the pill
+    bool updating_ = false, onlyFavourites_ = false;
+    juce::StringArray favourites_;
+    juce::String status_;
 
-    juce::Label title_, status_;
-    juce::ComboBox sourceBox_;
+    juce::Rectangle<int> pill_, listBox_, searchBox_, footer_;
+    art::Button reset_{"reset"}, save_{"save"}, favourite_{"favourite"}, previous_{"previous"}, next_{"next"}, source_{"source"}, favouritesOnly_{"favourites"},
+        import_{"import"}, more_{"more"};
     juce::TextEditor search_;
     juce::ListBox list_;
-    juce::TextButton import_{"Import..."}, more_{"More..."};
     std::unique_ptr<juce::FileChooser> chooser_;
 };
