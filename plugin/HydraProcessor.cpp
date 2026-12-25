@@ -108,6 +108,8 @@ void HydraProcessor::prepareToPlay(double sampleRate, int samplesPerBlock) {
     for (auto& fifo : fifo_)
         fifo.assign(capacity, 0.0f);
     fifoCount_ = 0;
+    hostClock_.reset();
+    untimed_ = std::getenv("HYDRA_UNTIMED") != nullptr;  // for tests: the old way, a message goes in as the block arrives
     scratchLeft_.assign(capacity, 0.0f);
     scratchRight_.assign(capacity, 0.0f);
     blockSize_ = samplesPerBlock;
@@ -179,10 +181,18 @@ void HydraProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBu
     // Merge notes played on the editor's virtual keyboard with host MIDI.
     midiKeyboardState_.processNextMidiBuffer(midi, 0, buffer.getNumSamples(), true);
 
+    // The frames the emulator has read ahead and the host has not yet taken (resampling): block frame 0 is
+    // that far behind the emulator's read position. A message goes in at its place in the block.
+    const double behind = -static_cast<double>(fifoCount_);
     for (const auto metadata : midi) {
         const juce::MidiMessage message = metadata.getMessage();
-        emulator.sendMidi(message.getRawData(), static_cast<std::size_t>(message.getRawDataSize()));
+        const auto size = static_cast<std::size_t>(message.getRawDataSize());
+        if (size <= 3 && !untimed_)
+            emulator.sendMidiAt(message.getRawData(), size, metadata.samplePosition * ratio_ + behind);
+        else
+            emulator.sendMidi(message.getRawData(), size);
     }
+    sendHostClock(emulator, buffer.getNumSamples(), behind);
     for (std::size_t i = 0; i < ccParameters_.size(); ++i)
         if (ccDirty_[i].exchange(false)) {
             const std::uint8_t cc[3] = {0xB0, ccmap::kEntries[i].cc, static_cast<std::uint8_t>(ccParameters_[i]->get())};
@@ -191,6 +201,28 @@ void HydraProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBu
 
     pullAudio(buffer, emulator);
     buffer.applyGain(juce::Decibels::decibelsToGain(outputGain_->get()));
+}
+
+// The host's tempo and transport as MIDI clock (the synth follows it when its Clk Sync is MIDI IN).
+void HydraProcessor::sendHostClock(hydra::Emulator& emulator, int frames, double behind) {
+    HostClock::Position host;
+    if (auto* playHead = getPlayHead())
+        if (const auto position = playHead->getPosition())
+            if (position->getBpm() && position->getPpqPosition()) {
+                host.known = true;
+                host.playing = position->getIsPlaying();
+                host.bpm = *position->getBpm();
+                host.ppq = *position->getPpqPosition();
+                if (const auto loop = position->getLoopPoints(); loop && position->getIsLooping()) {
+                    host.looping = true;
+                    host.loopStart = loop->ppqStart;
+                    host.loopEnd = loop->ppqEnd;
+                }
+            }
+    hostClock_.process(host, frames, getSampleRate(), [&](int offset, int byte) {
+        const auto message = static_cast<std::uint8_t>(byte);
+        emulator.sendMidiAt(&message, 1, offset * ratio_ + behind);
+    });
 }
 
 void HydraProcessor::pullAudio(juce::AudioBuffer<float>& buffer, hydra::Emulator& emulator) {

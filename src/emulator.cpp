@@ -65,7 +65,7 @@ constexpr std::uint64_t kChunkTicks = Machine::kCpuHz / 1000;
 constexpr float kOutputScale = 1.0f / 8388608.0f;
 }  // namespace
 
-Emulator::Emulator() : audio_(2 * kAudioFrames), midi_(kMidiBytes) {}
+Emulator::Emulator() : audio_(2 * kAudioFrames), midi_(kMidiBytes), timedMidi_(kTimedMidi) {}
 
 Emulator::~Emulator() { stop(); }
 
@@ -78,6 +78,8 @@ void Emulator::start(const Config& config) {
     setTargetFill(config.targetFill);
     audioWritten_ = audioRead_ = 0;
     midiWritten_ = midiRead_ = 0;
+    timedWritten_ = timedRead_ = 0;
+    machineTicks_ = 0;
     underruns_ = overruns_ = 0;
     try {
         firmware_ = std::make_unique<FirmwarePack>(FirmwarePack::load(config.firmwarePath));
@@ -146,7 +148,41 @@ void Emulator::sendMidi(const std::uint8_t* bytes, std::size_t count) {
     midiWritten_.store(written + count, std::memory_order_release);
 }
 
+void Emulator::sendMidiAt(const std::uint8_t* bytes, std::size_t count, double framesAhead) {
+    if (count == 0 || count > 3)
+        return;
+    const std::uint64_t written = timedWritten_.load(std::memory_order_relaxed);
+    if (written - timedRead_.load(std::memory_order_acquire) >= kTimedMidi)
+        return;  // full: drop it rather than block the audio thread
+    constexpr double kTicksPerFrame = static_cast<double>(Machine::kCpuHz) / kSampleRate;
+    // The audio the host takes now is frame `read`; the instrument has produced up to `produced` of it and its CPU has
+    // run to `now`, so frame n of the audio corresponds to tick n * kTicksPerFrame + lag, with a lag that holds still.
+    const auto read = static_cast<double>(audioRead_.load(std::memory_order_relaxed));
+    const auto produced = static_cast<double>(audioWritten_.load(std::memory_order_acquire));
+    const auto now = static_cast<double>(machineTicks_.load(std::memory_order_acquire));
+    const double lag = now - produced * kTicksPerFrame;
+    const double frame = read + framesAhead + static_cast<double>(targetFill_.load(std::memory_order_relaxed));
+    // Late is delivered at once; the far future (a stalled clock) is capped at a quarter second.
+    const double tick = std::clamp(frame * kTicksPerFrame + lag, now, now + 0.25 * static_cast<double>(Machine::kCpuHz));
+    TimedMidi& slot = timedMidi_[written % kTimedMidi];
+    slot.tick = static_cast<std::uint64_t>(tick);
+    slot.size = static_cast<std::uint8_t>(count);
+    std::copy(bytes, bytes + count, slot.bytes.begin());
+    timedWritten_.store(written + 1, std::memory_order_release);
+}
+
 void Emulator::deliverMidi() {
+    // Timed messages that fall within the next half chunk (the chunk is 1 ms), in order.
+    const std::uint64_t horizon = machineTicks_.load(std::memory_order_relaxed) + kChunkTicks / 2;
+    const std::uint64_t writtenTimed = timedWritten_.load(std::memory_order_acquire);
+    std::uint64_t readTimed = timedRead_.load(std::memory_order_relaxed);
+    while (readTimed < writtenTimed && timedMidi_[readTimed % kTimedMidi].tick <= horizon) {
+        const TimedMidi& m = timedMidi_[readTimed % kTimedMidi];
+        machine_->sendMidi(std::vector<std::uint8_t>(m.bytes.begin(), m.bytes.begin() + m.size));
+        ++readTimed;
+    }
+    timedRead_.store(readTimed, std::memory_order_release);
+
     const std::uint64_t written = midiWritten_.load(std::memory_order_acquire);
     std::uint64_t read = midiRead_.load(std::memory_order_relaxed);
     if (read == written)
@@ -504,6 +540,7 @@ void Emulator::threadMain() {
         capturePatches();
         const auto chunkStart = std::chrono::steady_clock::now();
         const Machine::Status status = machine_->run(kChunkTicks, settleDsp_);
+        machineTicks_.store(machine_->cpu().ticksExecuted(), std::memory_order_release);
         if (oledTrace_ && oledRuns_.size() < 100000) {
             const std::uint64_t g = machine_->panel().displays().display(0).generation();
             const bool active = g != oledGeneration_;

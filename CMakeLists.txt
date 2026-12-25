@@ -175,6 +175,12 @@ if (HYDRA_BUILD_PLUGIN AND EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/external/JUCE/CMak
     target_include_directories(uisnapshot PRIVATE plugin)
     target_compile_definitions(uisnapshot PRIVATE JUCE_MODAL_LOOPS_PERMITTED=1 JucePlugin_Name="HYDRASCHMERZ" JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
     target_link_libraries(uisnapshot PRIVATE hydra_core HydraAssets juce::juce_audio_processors juce::juce_audio_utils juce::juce_gui_basics juce::juce_recommended_config_flags)
+
+    # Timing tests: MIDI timestamps and host clock (tools/synctest.cpp).
+    add_executable(synctest tools/synctest.cpp plugin/HydraProcessor.cpp plugin/HydraEditor.cpp plugin/PanelView.cpp plugin/LibraryBrowser.cpp)
+    target_include_directories(synctest PRIVATE plugin)
+    target_compile_definitions(synctest PRIVATE JUCE_MODAL_LOOPS_PERMITTED=1 JucePlugin_Name="HYDRASCHMERZ" JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
+    target_link_libraries(synctest PRIVATE hydra_core HydraAssets juce::juce_audio_processors juce::juce_audio_utils juce::juce_gui_basics juce::juce_recommended_config_flags)
 endif()
 
 

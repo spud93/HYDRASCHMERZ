@@ -59,6 +59,12 @@ public:
 
     // Audio thread: queues MIDI bytes for the instrument's MIDI input.
     void sendMidi(const std::uint8_t* bytes, std::size_t count);
+    // Audio thread: a MIDI message of up to three bytes that takes effect at a place in the audio: `framesAhead`
+    // frames (44.1 kHz, may be fractional or negative) after the first frame the host is about to take with
+    // readAudio(), plus the buffer's delay (the latency the plugin reports). The emulator hands it to the
+    // instrument when its own clock gets there, so the jitter of the host's calls does not matter. Call it
+    // before readAudio() for the block. Longer messages go through sendMidi().
+    void sendMidiAt(const std::uint8_t* bytes, std::size_t count, double framesAhead);
     // Audio thread: takes up to `frames` stereo samples; returns how many were
     // available (the rest of the buffers is zeroed).
     std::size_t readAudio(float* left, float* right, std::size_t frames);
@@ -177,6 +183,17 @@ private:
     static constexpr std::size_t kMidiBytes = 1 << 16;
     std::vector<std::uint8_t> midi_;
     std::atomic<std::uint64_t> midiWritten_{0}, midiRead_{0};
+
+    // Timed MIDI (same threads): each message with the emulated CPU tick it is due at.
+    struct TimedMidi {
+        std::uint64_t tick = 0;
+        std::array<std::uint8_t, 3> bytes{};
+        std::uint8_t size = 0;
+    };
+    static constexpr std::size_t kTimedMidi = 1 << 12;
+    std::vector<TimedMidi> timedMidi_;
+    std::atomic<std::uint64_t> timedWritten_{0}, timedRead_{0};
+    std::atomic<std::uint64_t> machineTicks_{0};  // the emulated CPU's tick count after the last run chunk
 
     // Patch upload: the SysEx messages, sent one by one by the emulator thread.
     std::mutex uploadMutex_;

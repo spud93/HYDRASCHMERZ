@@ -12,6 +12,7 @@
 #include <optional>
 
 #include "cc_map.h"
+#include "HostClock.h"
 #include "emulator.h"
 #include "patch_library.h"
 
@@ -86,6 +87,7 @@ private:
     // Starts (or restarts) the emulator with the current firmware and `flash`.
     void restartEmulator(std::vector<hydra::Machine::Config::FlashBlock> flash);
     void pullAudio(juce::AudioBuffer<float>& buffer, hydra::Emulator& emulator);
+    void sendHostClock(hydra::Emulator& emulator, int frames, double behind);
     // Emulator frames to keep buffered: the chosen latency, but at least a host
     // block plus some margin.
     std::size_t targetFill() const;
@@ -131,6 +133,8 @@ private:
     std::array<juce::LagrangeInterpolator, 2> resamplers_;
     std::array<std::vector<float>, 2> fifo_;
     int fifoCount_ = 0;
+    bool untimed_ = false;
+    HostClock hostClock_;  // the host's transport as MIDI clock (audio thread)
     std::vector<float> scratchLeft_, scratchRight_;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(HydraProcessor)
