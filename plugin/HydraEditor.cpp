@@ -149,12 +149,25 @@ void HydraEditor::resized() {
     firmware_.setBounds(bar);
     if (browser_.isVisible())
         browser_.setBounds(area.removeFromLeft(kBrowserWidth));
-    if (keyboard_.isVisible())
-        keyboard_.setBounds(area.removeFromBottom(kKeyboardHeight).reduced(10, 6));
-    // The largest panel of its own proportions that fits, in the middle of what is left.
+    // The panel keeps its proportions and takes the width it is given when the height allows. Spare height goes
+    // to the piano first (taller keys, up to a limit); what is still left is split above and below the panel.
     const double aspect = PanelView::kCanvasWidth / PanelView::kCanvasHeight;
-    const int width = std::min(area.getWidth(), static_cast<int>(std::lround(area.getHeight() * aspect)));
-    panel_.setBounds(area.withSizeKeepingCentre(width, static_cast<int>(std::lround(width / aspect))));
+    const bool piano = keyboard_.isVisible();
+    int pianoHeight = piano ? kKeyboardHeight : 0;
+    int panelWidth = area.getWidth(), panelHeight = static_cast<int>(std::lround(panelWidth / aspect));
+    if (panelHeight + pianoHeight > area.getHeight()) {  // too short: the height decides
+        panelHeight = std::max(0, area.getHeight() - pianoHeight);
+        panelWidth = static_cast<int>(std::lround(panelHeight * aspect));
+    } else if (piano) {
+        pianoHeight += std::min(area.getHeight() - panelHeight - pianoHeight, kKeyboardGrowth);
+    }
+    const int spare = std::max(0, area.getHeight() - panelHeight - pianoHeight);
+    panel_.setBounds(area.getX() + (area.getWidth() - panelWidth) / 2, area.getY() + spare / 2, panelWidth, panelHeight);
+    if (piano) {
+        keyboard_.setBounds(area.removeFromBottom(pianoHeight).reduced(10, 6));
+        // 128 notes are 75 white keys: the keys fill the width.
+        keyboard_.setKeyWidth(static_cast<float>(keyboard_.getWidth()) / 75.0f);
+    }
 }
 
 void HydraEditor::showLatencyMenu() {

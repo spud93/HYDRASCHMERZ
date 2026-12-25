@@ -37,7 +37,7 @@ public:
 
 private:
     static constexpr int kBarHeight = 36, kBrowserWidth = 270, kTitleWidth = 150;
-    static constexpr int kKeyboardHeight = 112;
+    static constexpr int kKeyboardHeight = 112, kKeyboardGrowth = 150;  // the piano may grow by this much with spare height
 
     void timerCallback() override;
     void chooseFirmware();
