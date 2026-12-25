@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdint>
+#include <functional>
 #include <memory>
 
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -21,6 +22,10 @@ public:
 
     explicit PanelView(HydraProcessor& processor);
     ~PanelView() override;
+
+    // The big knob and the PREV / NEXT keys step through the patch library: called with the
+    // number of patches to move (negative: back). The firmware's own bank browser is not used.
+    std::function<void(int)> onBrowse;
 
     void paint(juce::Graphics& g) override;
     void mouseDown(const juce::MouseEvent& e) override;
@@ -46,10 +51,14 @@ private:
     void releaseShift(int delayMs);
     void setKnob(int knob, float value);
 
+    void paintStatic(juce::Graphics& g);  // everything that never changes, cached as an image
+    void paintBigKnob(juce::Graphics& g);
     void paintDisplays(juce::Graphics& g);
     void paintButtons(juce::Graphics& g);
     void paintHeadings(juce::Graphics& g);
     void paintModuleLines(juce::Graphics& g);
+    void paintBackground(juce::Graphics& g);
+    void paintJacks(juce::Graphics& g);
     void paintKnobs(juce::Graphics& g);
     void paintEncoders(juce::Graphics& g);
     void paintPads(juce::Graphics& g);
@@ -59,6 +68,9 @@ private:
     std::uint64_t generation_ = 0;
     bool live_ = false;
     std::array<juce::Image, hydra::PanelDisplays::kCount> displays_;
+    juce::Image staticLayer_, texture_;
+    float staticScale_ = 0;
+    float bigKnobTurn_ = 0;  // degrees, for the ridged skirt of the big knob
 
     // Mouse gesture state.
     Target active_;

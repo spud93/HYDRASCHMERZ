@@ -1,6 +1,6 @@
-# Sydrahynth
+# HYDRASCHMERZ
 
-Sydrahynth is a plugin for Linux and macOS that emulates ASM's Hydrasynth Desktop. It runs ASM's own
+HYDRASCHMERZ is a plugin for Linux and macOS that emulates ASM's Hydrasynth Desktop. It runs ASM's own
 Hydrasynth Desktop firmware on an emulated main board. No firmware is included:
 you supply `Hydrasynth_Desktop_Firmware_2.2.0.dat` from ASM's firmware pack.
 
@@ -26,8 +26,8 @@ interpreter; the x86-64 DSP JIT remains enabled on supported x86-64 hosts.
 On macOS, run or restart the standalone with `./run.sh` after building.
 
 This builds the tools and, with JUCE fetched, the plugin as VST3, LV2 and a
-standalone app in `build/Sydrahynth_artefacts/<config>/`. Install by
-copying `VST3/Sydrahynth.vst3` to `~/.vst3/` and `LV2/Sydrahynth.lv2` to
+standalone app in `build/HYDRASCHMERZ_artefacts/<config>/`. Install by
+copying `VST3/HYDRASCHMERZ.vst3` to `~/.vst3/` and `LV2/HYDRASCHMERZ.lv2` to
 `~/.lv2/`.
 
 The default configuration is `RelWithDebInfo` (`-O2` with debug symbols, a
@@ -38,13 +38,13 @@ directory of its own:
     cmake -S . -B build-release -G Ninja -DCMAKE_BUILD_TYPE=Release
     cmake --build build-release
 
-The plugin is then in `build-release/Sydrahynth_artefacts/Release/`. The gain
+The plugin is then in `build-release/HYDRASCHMERZ_artefacts/Release/`. The gain
 is modest because most of the time goes to code the JITs generate at run
 time, which the compiler flags do not affect.
 
 ## License
 
-Sydrahynth is free software, licensed under the GNU Affero General Public
+HYDRASCHMERZ is free software, licensed under the GNU Affero General Public
 License version 3 (SPDX: `AGPL-3.0-only`); see `LICENSE`. It builds on JUCE
 (used here under its AGPLv3 option), Dynarmic and Xbyak, each under its own
 licence.

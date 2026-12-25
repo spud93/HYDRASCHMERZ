@@ -8,10 +8,11 @@
 HydraEditor::HydraEditor(HydraProcessor& owner)
     : AudioProcessorEditor(owner), processor_(owner), browser_(owner), panel_(owner),
       keyboard_(owner.midiKeyboardState(), juce::MidiKeyboardComponent::horizontalKeyboard) {
-    title_.setText("Sydrahynth", juce::dontSendNotification);
+    title_.setText("HYDRASCHMERZ", juce::dontSendNotification);
     title_.setFont(juce::FontOptions(18.0f, juce::Font::bold));
     for (juce::Label* label : {&title_, &firmware_, &status_})
         addAndMakeVisible(*label);
+    status_.setColour(juce::Label::textColourId, juce::Colour(0xff9fb0c4));
     addAndMakeVisible(chooseFirmware_);
     chooseFirmware_.onClick = [this] { chooseFirmware(); };
     for (std::size_t i = 0; i < HydraProcessor::kLatencyFrames.size(); ++i)
@@ -31,6 +32,7 @@ HydraEditor::HydraEditor(HydraProcessor& owner)
     addAndMakeVisible(toggleKeyboard_);
     addChildComponent(browser_);
     addAndMakeVisible(panel_);
+    panel_.onBrowse = [this](int delta) { browser_.step(delta); };
     addChildComponent(keyboard_);
     keyboard_.setKeyPressBaseOctave(4);
     // The panel keeps its proportions; the status bar and the browser have fixed sizes.
@@ -127,7 +129,13 @@ void HydraEditor::showBrowser(bool visible, bool resizeWindow) {
         resized();
 }
 
-void HydraEditor::paint(juce::Graphics& g) { g.fillAll(juce::Colour(0xff1e2126)); }
+void HydraEditor::paint(juce::Graphics& g) {
+    g.fillAll(juce::Colour(0xff1f1f1f));
+    g.setColour(juce::Colour(0xff101010));
+    g.fillRect(0, 0, getWidth(), kBarHeight);
+    g.setColour(juce::Colour(0xff050607));
+    g.fillRect(0, kBarHeight - 1, getWidth(), 1);
+}
 
 void HydraEditor::resized() {
     auto area = getLocalBounds();

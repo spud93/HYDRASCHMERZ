@@ -1,0 +1,91 @@
+// Headless look at the plugin's editor: runs the plugin, feeds it audio in real time so the
+// emulator boots, opens the editor at a given size, optionally turns the big PATCH knob with
+// mouse-wheel events, and writes PNG snapshots of the window.
+//
+//   uisnapshot <out-prefix> [knob-notches...]
+//
+// Builds the plugin's own processor and editor in this process (the VST3 host wrapper would hide the
+// editor in a native view). The firmware comes from HYDRA_FIRMWARE or the plugin's usual places.
+
+#include <atomic>
+#include <cstdio>
+#include <thread>
+
+#include <juce_audio_processors/juce_audio_processors.h>
+#include <juce_gui_basics/juce_gui_basics.h>
+
+#include "HydraProcessor.h"
+
+namespace {
+constexpr double kRate = 48000.0;
+constexpr int kBlock = 512, kWidth = 2230, kHeight = 1036;
+
+void pump(int ms) { juce::MessageManager::getInstance()->runDispatchLoopUntil(ms); }
+
+void save(juce::Component& c, const juce::String& path) {
+    juce::Image image(juce::Image::RGB, c.getWidth(), c.getHeight(), true);
+    juce::Graphics g(image);
+    c.paintEntireComponent(g, true);
+    juce::File file(path);
+    file.deleteFile();
+    juce::FileOutputStream stream(file);
+    juce::PNGImageFormat().writeImageToStream(image, stream);
+    std::printf("wrote %s (%dx%d)\n", path.toRawUTF8(), image.getWidth(), image.getHeight());
+}
+}  // namespace
+
+int main(int argc, char** argv) {
+    if (argc < 2) {
+        std::fprintf(stderr, "usage: %s <out-prefix> [knob-notches...]\n", argv[0]);
+        return 2;
+    }
+    juce::ScopedJuceInitialiser_GUI juce;
+    HydraProcessor plugin;
+    const bool libraryWasShown = plugin.browserVisible();
+    plugin.setBrowserVisible(true);
+    plugin.setPlayConfigDetails(0, 2, kRate, kBlock);
+    plugin.prepareToPlay(kRate, kBlock);
+    std::atomic<bool> stop{false};
+    std::thread audio([&] {
+        juce::AudioBuffer<float> buffer(2, kBlock);
+        juce::MidiBuffer midi;
+        auto next = std::chrono::steady_clock::now();
+        while (!stop) {
+            next += std::chrono::microseconds(static_cast<long>(1e6 * kBlock / kRate));
+            std::this_thread::sleep_until(next);
+            buffer.clear();
+            plugin.processBlock(buffer, midi);
+        }
+    });
+
+    std::unique_ptr<juce::AudioProcessorEditor> editor(plugin.createEditorIfNeeded());
+    editor->setBounds(0, 0, kWidth, kHeight);
+    pump(20000);  // the emulator boots
+    const juce::String prefix(argv[1]);
+    save(*editor, prefix + "-boot.png");
+
+    // The panel is the largest child. A wheel notch down on the big knob (canvas 1101,158) is one patch on.
+    juce::Component* panel = nullptr;
+    for (auto* child : editor->getChildren())
+        if (!panel || child->getWidth() * child->getHeight() > panel->getWidth() * panel->getHeight())
+            panel = child;
+    for (int a = 2; a < argc; ++a) {
+        const int notches = std::atoi(argv[a]);
+        const juce::Point<float> at(1101.0f * static_cast<float>(panel->getWidth()) / 1960.0f, 158.0f * static_cast<float>(panel->getHeight()) / 1000.0f);
+        for (int n = 0; n < std::abs(notches); ++n) {
+            const juce::MouseEvent event(juce::Desktop::getInstance().getMainMouseSource(), at, juce::ModifierKeys(), 1.0f, 0.0f, 0.0f, 0.0f, 0.0f,
+                                         panel, panel, juce::Time::getCurrentTime(), at, juce::Time::getCurrentTime(), 1, false);
+            juce::MouseWheelDetails wheel{};
+            wheel.deltaY = notches > 0 ? -0.125f : 0.125f;
+            panel->mouseWheelMove(event, wheel);
+        }
+        pump(6000);  // the patch loads
+        save(*editor, prefix + "-knob" + juce::String(a - 1) + ".png");
+    }
+    stop = true;
+    audio.join();
+    editor.reset();
+    plugin.setBrowserVisible(libraryWasShown);
+    plugin.releaseResources();
+    return 0;
+}

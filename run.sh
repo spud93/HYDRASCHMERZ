@@ -5,12 +5,12 @@ repo_root=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 
 if [ -n "${SYDRAHYNTH_APP:-}" ]; then
     app_bundle=$SYDRAHYNTH_APP
-elif [ -d "$repo_root/build/Sydrahynth_artefacts/RelWithDebInfo/Standalone/Sydrahynth.app" ]; then
-    app_bundle="$repo_root/build/Sydrahynth_artefacts/RelWithDebInfo/Standalone/Sydrahynth.app"
-elif [ -d "$repo_root/build-release/Sydrahynth_artefacts/Release/Standalone/Sydrahynth.app" ]; then
-    app_bundle="$repo_root/build-release/Sydrahynth_artefacts/Release/Standalone/Sydrahynth.app"
+elif [ -d "$repo_root/build/HYDRASCHMERZ_artefacts/RelWithDebInfo/Standalone/HYDRASCHMERZ.app" ]; then
+    app_bundle="$repo_root/build/HYDRASCHMERZ_artefacts/RelWithDebInfo/Standalone/HYDRASCHMERZ.app"
+elif [ -d "$repo_root/build-release/HYDRASCHMERZ_artefacts/Release/Standalone/HYDRASCHMERZ.app" ]; then
+    app_bundle="$repo_root/build-release/HYDRASCHMERZ_artefacts/Release/Standalone/HYDRASCHMERZ.app"
 else
-    echo "Sydrahynth standalone app not found. Build it first with: cmake --build build" >&2
+    echo "HYDRASCHMERZ standalone app not found. Build it first with: cmake --build build" >&2
     exit 1
 fi
 
@@ -19,12 +19,12 @@ if [ ! -d "$app_bundle" ]; then
     exit 1
 fi
 
-if /usr/bin/pgrep -x Sydrahynth >/dev/null 2>&1; then
-    /usr/bin/osascript -e 'tell application id "com.sydrahynth.Sydrahynth" to quit' >/dev/null
+if /usr/bin/pgrep -x HYDRASCHMERZ >/dev/null 2>&1; then
+    /usr/bin/osascript -e 'tell application id "com.sydrahynth.HYDRASCHMERZ" to quit' >/dev/null
     attempts=0
-    while /usr/bin/pgrep -x Sydrahynth >/dev/null 2>&1; do
+    while /usr/bin/pgrep -x HYDRASCHMERZ >/dev/null 2>&1; do
         if [ "$attempts" -ge 20 ]; then
-            echo "Sydrahynth did not quit; leaving the existing instance open." >&2
+            echo "HYDRASCHMERZ did not quit; leaving the existing instance open." >&2
             exit 1
         fi
         sleep 1

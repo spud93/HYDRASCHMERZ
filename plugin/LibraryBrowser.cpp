@@ -3,7 +3,8 @@
 #include "HydraProcessor.h"
 
 namespace {
-const juce::Colour kBackground(0xff15171a), kRow(0xff1e2126), kRowSelected(0xff3a4a6a), kText(0xffd8dce3), kDim(0xff6a6f78);
+const juce::Colour kBackground(0xff0b0c0e), kRow(0xff1f1f1f), kRowEven(0xff1a1c20), kRowOdd(0xff121417), kText(0xffece7dc), kDim(0xff8b909a),
+    kCount(0xff9fb0c4), kEdge(0xff050607);
 
 juce::String toJuce(const std::string& s) { return juce::String::fromUTF8(s.c_str()); }
 juce::File toFile(const std::filesystem::path& p) { return juce::File(toJuce(p.string())); }
@@ -21,14 +22,14 @@ LibraryBrowser::LibraryBrowser(HydraProcessor& processor) : processor_(processor
     search_.setTextToShowWhenEmpty("Search names", kDim);
     search_.setColour(juce::TextEditor::backgroundColourId, kBackground);
     search_.setColour(juce::TextEditor::textColourId, kText);
-    search_.setColour(juce::TextEditor::outlineColourId, juce::Colour(0xff2a2e35));
+    search_.setColour(juce::TextEditor::outlineColourId, kEdge);
     search_.onTextChange = [this] { applyFilter(); };
     addAndMakeVisible(search_);
 
     list_.setModel(this);
     list_.setRowHeight(22);
     list_.setColour(juce::ListBox::backgroundColourId, kBackground);
-    list_.setColour(juce::ListBox::outlineColourId, juce::Colour(0xff2a2e35));
+    list_.setColour(juce::ListBox::outlineColourId, kEdge);
     list_.setOutlineThickness(1);
     addAndMakeVisible(list_);
 
@@ -40,8 +41,15 @@ LibraryBrowser::LibraryBrowser(HydraProcessor& processor) : processor_(processor
     addAndMakeVisible(more_);
 
     status_.setFont(juce::FontOptions(12.0f));
-    status_.setColour(juce::Label::textColourId, kDim);
+    status_.setColour(juce::Label::textColourId, kCount);
     addAndMakeVisible(status_);
+    sourceBox_.setColour(juce::ComboBox::backgroundColourId, kBackground);
+    sourceBox_.setColour(juce::ComboBox::textColourId, kText);
+    sourceBox_.setColour(juce::ComboBox::outlineColourId, kEdge);
+    for (juce::TextButton* button : {&import_, &more_}) {
+        button->setColour(juce::TextButton::buttonColourId, juce::Colour(0xff3a3e45));
+        button->setColour(juce::TextButton::textColourOffId, kText);
+    }
 
     refresh();
 }
@@ -65,6 +73,14 @@ void LibraryBrowser::resized() {
     status_.setBounds(area.removeFromBottom(18));
     area.removeFromBottom(4);
     list_.setBounds(area);
+}
+
+void LibraryBrowser::step(int delta) {
+    if (shown_.empty() || delta == 0)
+        return;
+    const int current = list_.getSelectedRow();
+    const int row = juce::jlimit(0, static_cast<int>(shown_.size()) - 1, (current < 0 ? -1 : current) + delta);
+    list_.selectRow(row);  // scrolls it into view and loads the patch (selectedRowsChanged)
 }
 
 void LibraryBrowser::say(const juce::String& text) { status_.setText(text, juce::dontSendNotification); }
@@ -114,11 +130,19 @@ void LibraryBrowser::paintListBoxItem(int row, juce::Graphics& g, int width, int
     if (row < 0 || static_cast<std::size_t>(row) >= shown_.size())
         return;
     const auto& entry = processor_.library().entries()[shown_[static_cast<std::size_t>(row)]];
-    g.fillAll(selected ? kRowSelected : (row % 2 ? kBackground : kRow.darker(0.15f)));
+    if (selected)
+        g.setGradientFill(juce::ColourGradient(juce::Colour(0xff5a6d94), 0, 0, juce::Colour(0xff34446a), 0, static_cast<float>(height), false));
+    else
+        g.setColour(row % 2 ? kRowOdd : kRowEven);
+    g.fillRect(0, 0, width, height);
+    if (selected) {
+        g.setColour(juce::Colours::white.withAlpha(0.2f));
+        g.fillRect(0, 0, width, 1);
+    }
     g.setColour(kText);
     g.setFont(juce::FontOptions(14.0f));
     g.drawText(toJuce(entry.name), 8, 0, width * 6 / 10 - 8, height, juce::Justification::centredLeft, true);
-    g.setColour(kDim);
+    g.setColour(selected ? juce::Colour(0xffe4e9f2) : kDim);
     g.setFont(juce::FontOptions(11.0f));
     g.drawText(toJuce(entry.source), width * 6 / 10, 0, width * 4 / 10 - 6, height, juce::Justification::centredRight, true);
 }

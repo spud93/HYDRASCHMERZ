@@ -127,8 +127,8 @@ target_compile_options(patchbanktest PRIVATE -Wall -Wextra)
 option(HYDRA_BUILD_PLUGIN "Build the VST3/LV2/standalone plugin" ON)
 if (HYDRA_BUILD_PLUGIN AND EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/external/JUCE/CMakeLists.txt)
     add_subdirectory(external/JUCE EXCLUDE_FROM_ALL)
-    juce_add_plugin(Sydrahynth
-        PRODUCT_NAME "Sydrahynth"
+    juce_add_plugin(HYDRASCHMERZ
+        PRODUCT_NAME "HYDRASCHMERZ"
         COMPANY_NAME "sydrahynth"
         PLUGIN_MANUFACTURER_CODE Sydr
         PLUGIN_CODE Sdhy
@@ -140,20 +140,20 @@ if (HYDRA_BUILD_PLUGIN AND EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/external/JUCE/CMak
         VST3_CATEGORIES Instrument Synth
         LV2URI "urn:sydrahynth:plugin"
         COPY_PLUGIN_AFTER_BUILD FALSE)
-    target_sources(Sydrahynth PRIVATE
+    target_sources(HYDRASCHMERZ PRIVATE
         plugin/HydraProcessor.cpp
         plugin/HydraEditor.cpp
         plugin/PanelView.cpp
         plugin/LibraryBrowser.cpp)
-    target_include_directories(Sydrahynth PRIVATE plugin)
-    target_compile_definitions(Sydrahynth PUBLIC
+    target_include_directories(HYDRASCHMERZ PRIVATE plugin)
+    target_compile_definitions(HYDRASCHMERZ PUBLIC
         JUCE_WEB_BROWSER=0
         JUCE_USE_CURL=0
         JUCE_VST3_CAN_REPLACE_VST2=0)
-    target_link_libraries(Sydrahynth
+    target_link_libraries(HYDRASCHMERZ
         PRIVATE hydra_core juce::juce_audio_utils
         PUBLIC juce::juce_recommended_config_flags)
-    target_compile_options(Sydrahynth PRIVATE -Wall -Wextra)
+    target_compile_options(HYDRASCHMERZ PRIVATE -Wall -Wextra)
 
     # Headless host that loads the built VST3 (tools/plugintest.cpp).
     juce_add_console_app(plugintest PRODUCT_NAME "plugintest")
@@ -164,6 +164,12 @@ if (HYDRA_BUILD_PLUGIN AND EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/external/JUCE/CMak
         JUCE_USE_CURL=0)
     target_link_libraries(plugintest PRIVATE hydra_core juce::juce_audio_processors juce::juce_audio_formats
         juce::juce_recommended_config_flags)
+
+    # Opens the plugin's editor headlessly and writes PNG snapshots (tools/uisnapshot.cpp).
+    add_executable(uisnapshot tools/uisnapshot.cpp plugin/HydraProcessor.cpp plugin/HydraEditor.cpp plugin/PanelView.cpp plugin/LibraryBrowser.cpp)
+    target_include_directories(uisnapshot PRIVATE plugin)
+    target_compile_definitions(uisnapshot PRIVATE JUCE_MODAL_LOOPS_PERMITTED=1 JucePlugin_Name="HYDRASCHMERZ" JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
+    target_link_libraries(uisnapshot PRIVATE hydra_core juce::juce_audio_processors juce::juce_audio_utils juce::juce_gui_basics juce::juce_recommended_config_flags)
 endif()
 
 

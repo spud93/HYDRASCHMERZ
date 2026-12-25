@@ -24,6 +24,10 @@ public:
 
     // Reads every source again and refreshes the lists.
     void refresh();
+    // Moves the selection by `delta` rows (the panel's PATCH knob and PREV / NEXT keys): the row
+    // scrolls into view and its patch is loaded, as if it had been clicked. With nothing
+    // selected the first row is the first stop.
+    void step(int delta);
 
 private:
     int getNumRows() override { return static_cast<int>(shown_.size()); }
