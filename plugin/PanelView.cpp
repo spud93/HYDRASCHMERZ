@@ -126,21 +126,9 @@ juce::Point<float> encoderCentre(int e) { return {kEncoderX[e & 3], kEncoderY[e 
 
 const juce::Colour kBackground(0xff121417), kLabel(0xffece7dc), kLed(0xffffd27a), kOrange(0xffe8782f), kReadout(0xff9fb0c4);
 
-// The WS2812 LEDs run dim: show the hue at full brightness, faded by the level.
-juce::Colour ledColour(std::uint32_t rgb, juce::Colour off) {
-    const int r8 = static_cast<int>(rgb >> 16 & 0xFF), g8 = static_cast<int>(rgb >> 8 & 0xFF), b8 = static_cast<int>(rgb & 0xFF);
-    const int peak = std::max({r8, g8, b8});
-    if (peak == 0)
-        return off;
-    const float scale = 255.0f / static_cast<float>(peak);
-    const juce::Colour light(static_cast<std::uint8_t>(static_cast<float>(r8) * scale), static_cast<std::uint8_t>(static_cast<float>(g8) * scale),
-                             static_cast<std::uint8_t>(static_cast<float>(b8) * scale));
-    return off.interpolatedWith(light, 0.35f + 0.6f * std::sqrt(static_cast<float>(peak) / 255.0f));
-}
-
 // The panel artwork (plugin/assets), decoded once and pre-scaled to about twice the size it is drawn at.
 struct Sprites {
-    juce::Image texture, encoderBody, encoderRing, knobBase, knobPointer, padCap, jack;
+    juce::Image texture, encoderBody, encoderRing, knobBase, knobPointer, padCap, padPink, padCyan, padBlue, jack;
     std::unique_ptr<juce::Drawable> logo;
 };
 
@@ -161,6 +149,9 @@ const Sprites& sprites() {
         r.knobBase = load(HydraAssets::knob_base_png, HydraAssets::knob_base_pngSize, 204, 204);
         r.knobPointer = load(HydraAssets::knob_pointer_png, HydraAssets::knob_pointer_pngSize, 204, 204);
         r.padCap = load(HydraAssets::pad_cap_png, HydraAssets::pad_cap_pngSize, 208, 172);
+        r.padPink = load(HydraAssets::pad_pink_png, HydraAssets::pad_pink_pngSize, 208, 172);
+        r.padCyan = load(HydraAssets::pad_cyan_png, HydraAssets::pad_cyan_pngSize, 208, 172);
+        r.padBlue = load(HydraAssets::pad_blue_png, HydraAssets::pad_blue_pngSize, 208, 172);
         r.jack = load(HydraAssets::jack_png, HydraAssets::jack_pngSize, 92, 92);
         r.logo = juce::Drawable::createFromImageData(HydraAssets::logo_svg, static_cast<std::size_t>(HydraAssets::logo_svgSize));
         return r;
@@ -640,6 +631,7 @@ void PanelView::paintButtons(juce::Graphics& g) {
 }
 
 void PanelView::paintKnobs(juce::Graphics& g) {
+    g.setOpacity(1.0f);
     for (const Knob& k : kKnobs) {
         float angle = 0;
         switch (k.kind) {
@@ -663,6 +655,7 @@ void PanelView::paintKnobs(juce::Graphics& g) {
 }
 
 void PanelView::paintEncoders(juce::Graphics& g) {
+    g.setOpacity(1.0f);
     for (int e = 0; e < hydra::FrontPanel::kEncoders; ++e) {
         const juce::Point<float> c = encoderCentre(e);
         // The ring picture has a frame for each count of lit LEDs: the 15 real ones, spread over its 21.
@@ -714,28 +707,28 @@ void PanelView::paintBigKnob(juce::Graphics& g) {
 }
 
 void PanelView::paintPads(juce::Graphics& g) {
+    g.setOpacity(1.0f);  // drawImage takes its opacity from the current colour
     for (int row = 0; row < hydra::FrontPanel::kPadRows; ++row)
         for (int column = 0; column < hydra::FrontPanel::kPadColumns; ++column) {
             const juce::Rectangle<float> r = padBounds(row, column);
             const std::uint32_t rgb = lights_->pads[static_cast<std::size_t>(row * hydra::FrontPanel::kPadColumns + column)];
-            // The firmware drives the LEDs at about a quarter of their range: keep its hue, show it at a visible level.
-            const int peak = std::max({static_cast<int>(rgb >> 16 & 0xFF), static_cast<int>(rgb >> 8 & 0xFF), static_cast<int>(rgb & 0xFF)});
-            const juce::Colour colour = peak == 0 ? juce::Colour(0xff3a3f48)
-                                                  : ledColour(rgb, juce::Colour(0xff3a3f48)).interpolatedWith(juce::Colour(static_cast<std::uint8_t>((rgb >> 16 & 0xFF) * 255 / peak),
-                                                        static_cast<std::uint8_t>((rgb >> 8 & 0xFF) * 255 / peak), static_cast<std::uint8_t>((rgb & 0xFF) * 255 / peak)), 0.8f);
-            if (rgb != 0)
-                for (int k = 3; k > 0; --k) {
-                    g.setColour(colour.withAlpha(0.10f));
-                    g.fillRoundedRectangle(r.expanded(4.0f * static_cast<float>(k)), 9 + 3.0f * static_cast<float>(k));
-                }
-            g.setColour(juce::Colour(0xff0b1018));  // opaque base: the cap picture is partly see-through
-            g.fillRoundedRectangle(r.expanded(4), 10);
+            // The firmware's LED hue picks the matching lit cap (pink, cream, cyan, blue); an unlit pad is the cream cap, darkened.
             const std::size_t i = static_cast<std::size_t>(row * hydra::FrontPanel::kPadColumns + column);
-            if (!padTint_[i].isValid() || padTintRgb_[i] != rgb) {
-                padTint_[i] = tintedPad(colour);
-                padTintRgb_[i] = rgb;
+            const Sprites& art = sprites();
+            const juce::Rectangle<float> box = juce::Rectangle<float>(kPadArt[0], kPadArt[1]).withCentre(r.getCentre());
+            if (rgb == 0) {
+                if (!padTint_[i].isValid() || padTintRgb_[i] != 0) {
+                    padTint_[i] = tintedPad(juce::Colour(0xff3a3f48));
+                    padTintRgb_[i] = 0;
+                }
+                g.setColour(juce::Colour(0xff0b1018));
+                g.fillRoundedRectangle(r.expanded(2), 8);
+                g.drawImage(padTint_[i], box);
+            } else {
+                const float hue = juce::Colour(static_cast<std::uint8_t>(rgb >> 16 & 0xFF), static_cast<std::uint8_t>(rgb >> 8 & 0xFF), static_cast<std::uint8_t>(rgb & 0xFF)).getHue() * 360.0f;
+                const juce::Image& cap = hue < 20 || hue > 320 ? art.padPink : hue < 100 ? art.padCap : hue < 215 ? art.padCyan : art.padBlue;
+                g.drawImage(cap, box);
             }
-            g.drawImage(padTint_[i], juce::Rectangle<float>(kPadArt[0], kPadArt[1]).withCentre(r.getCentre()));
             const bool held = active_.kind == Target::Kind::Pad && active_.index == row * hydra::FrontPanel::kPadColumns + column;
             if (held) {
                 g.setColour(juce::Colours::white);

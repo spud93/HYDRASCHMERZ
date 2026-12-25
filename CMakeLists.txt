@@ -143,7 +143,7 @@ if (HYDRA_BUILD_PLUGIN AND EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/external/JUCE/CMak
     # The panel artwork (plugin/assets), compiled into the plugin.
     juce_add_binary_data(HydraAssets NAMESPACE HydraAssets HEADER_NAME HydraAssets.h SOURCES
         plugin/assets/panel_texture.png plugin/assets/encoder_body.png plugin/assets/encoder_ring.png
-        plugin/assets/knob_base.png plugin/assets/knob_pointer.png plugin/assets/pad_cap.png
+        plugin/assets/knob_base.png plugin/assets/knob_pointer.png plugin/assets/pad_cap.png plugin/assets/pad_pink.png plugin/assets/pad_cyan.png plugin/assets/pad_blue.png
         plugin/assets/jack.png plugin/assets/logo.svg)
     target_sources(HYDRASCHMERZ PRIVATE
         plugin/HydraProcessor.cpp
