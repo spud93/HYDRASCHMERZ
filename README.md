@@ -21,7 +21,7 @@ only reads it. Nothing from it is copied here. See [License](#license) for the r
   mouse is over the panel.
 - **A patch library.** The LIBRARY pill (or the panel's BROWSE button) opens a list of your banks with
   sources, search and favourites. SHIFT + BROWSE stars the selected patch (stored in
-  `~/Documents/Sydrahynth/favourites.txt`). The big knob, PREV and NEXT walk through it. IMPORT takes
+  `~/Documents/HYDRASCHMERZ/favourites.txt`). The big knob, PREV and NEXT walk through it. IMPORT takes
   `.hydra` banks and `.patch` files; the firmware file holds no factory patches, so get banks from the
   manufacturer, or send SysEx from a librarian.
 - **Host sync.** The host's tempo and transport become MIDI Start, Stop and clock, so the arpeggiator and
@@ -76,9 +76,10 @@ The plugin lands in `build-release/HYDRASCHMERZ_artefacts/Release/` as `VST3/HYD
 A plain `cmake -S . -B build` makes a `RelWithDebInfo` build (over 200 MB standalone, about 7% slower);
 use Release for everyday work.
 
-**Firmware.** Choose the `.dat` file with the FIRMWARE button in the editor (stored in
-`~/.config/sydrahynth/sydrahynth.settings`), or put it in `~/.local/share/sydrahynth/`, or set
-`HYDRA_FIRMWARE`.
+**Firmware.** Choose the `.dat` file with the FIRMWARE button in the editor, or put it in
+`~/.local/share/HYDRASCHMERZ/`, or set `HYDRA_FIRMWARE`. Settings are stored in
+`~/Library/Application Support/.config/HYDRASCHMERZ/HYDRASCHMERZ.settings` on macOS (`~/.config/HYDRASCHMERZ/` on Linux)
+and the patch library lives in `~/Documents/HYDRASCHMERZ/`.
 
 ## Releasing
 

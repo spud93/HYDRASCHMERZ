@@ -57,7 +57,7 @@ PatchLibrary::PatchLibrary(fs::path root) : root_(std::move(root)) {
 
 fs::path PatchLibrary::defaultRoot() {
     const char* home = std::getenv("HOME");
-    return fs::path(home ? home : ".") / "Documents" / "Sydrahynth";
+    return fs::path(home ? home : ".") / "Documents" / "HYDRASCHMERZ";
 }
 
 std::vector<fs::path> PatchLibrary::sources() const {

@@ -147,7 +147,7 @@ if (HYDRA_BUILD_PLUGIN AND EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/external/JUCE/CMak
     add_subdirectory(external/JUCE EXCLUDE_FROM_ALL)
     juce_add_plugin(HYDRASCHMERZ
         PRODUCT_NAME "HYDRASCHMERZ"
-        COMPANY_NAME "sydrahynth"
+        COMPANY_NAME "SCHMERZPUNKT"
         PLUGIN_MANUFACTURER_CODE Sydr
         PLUGIN_CODE Sdhy
         FORMATS VST3 LV2 Standalone

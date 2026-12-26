@@ -7,11 +7,12 @@
 
 namespace {
 constexpr int kStateVersion = 1;
+// The saved state keeps its old root name ("Sydrahynth"): renaming it would stop projects saved so far from loading.
 
 juce::PropertiesFile::Options settingsOptions() {
     juce::PropertiesFile::Options options;
-    options.applicationName = "sydrahynth";
-    options.folderName = ".config/sydrahynth";  // on Linux relative to the home directory
+    options.applicationName = "HYDRASCHMERZ";
+    options.folderName = ".config/HYDRASCHMERZ";  // on Linux relative to the home directory; on macOS under Application Support
     options.filenameSuffix = "settings";
     options.osxLibrarySubFolder = "Application Support";
     return options;
@@ -64,7 +65,7 @@ juce::File HydraProcessor::firmwareFile() const {
     if (const char* fromEnvironment = std::getenv("HYDRA_FIRMWARE"))
         return juce::File(juce::String(fromEnvironment));
     const juce::File folder =
-        juce::File::getSpecialLocation(juce::File::userHomeDirectory).getChildFile(".local/share/sydrahynth");
+        juce::File::getSpecialLocation(juce::File::userHomeDirectory).getChildFile(".local/share/HYDRASCHMERZ");
     const auto found = folder.findChildFiles(juce::File::findFiles, false, "*.dat");
     return found.isEmpty() ? juce::File() : found.getFirst();
 }

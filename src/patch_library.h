@@ -29,7 +29,7 @@ public:
 
     explicit PatchLibrary(std::filesystem::path root);
 
-    // ~/Documents/Sydrahynth
+    // ~/Documents/HYDRASCHMERZ
     static std::filesystem::path defaultRoot();
     const std::filesystem::path& root() const { return root_; }
     std::filesystem::path ownFolder() const { return root_ / "patches"; }
