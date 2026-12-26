@@ -50,7 +50,10 @@ only reads it. Nothing from it is copied here. See [License](#license) for the r
   about 1.8 times on an Apple M1 Pro, where the main CPU and panel emulation on one thread are the limit.
   That thin margin, plus any other load, is the usual cause of underruns (the top bar counts them), so pick a larger latency if it crackles. Firmware code that runs for the first time
   needs a few milliseconds of translation, so the first note after sending a patch can crackle once.
-- **Offline bounce is not supported.** The emulator cannot run faster than real time.
+- **Offline bounce** works when the host says it is rendering offline: the plugin then waits for the
+  emulator instead of returning silence (the top bar shows "offline render"), so a bounce takes as long as the
+  emulator needs (about 3 times real time here, tested headless). A host that bounces without saying so gets
+  silence for what the emulator has not made yet.
 - **Tested headlessly.** Clock following, MIDI timing, pedals, the library and the window layout were
   checked with the test tools below, not in a DAW. Real-host behaviour (resize, loops, tempo automation)
   is not verified.

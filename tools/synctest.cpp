@@ -36,6 +36,7 @@ struct Rig {
     // The blocks run on a thread of their own, as in a host; this thread serves the plugin's timers
     // (the starting sound is chosen from one).
     double jitterMs = 0;  // each callback is late by up to this much (the schedule itself keeps its pace)
+    bool fast = false;    // no pacing: blocks are taken as fast as they can be made, as in an offline render
     std::function<void()> poll;  // called every few ms on this thread while blocks run
 
     void run(double seconds, const Fill& fill = {}) {
@@ -58,7 +59,8 @@ private:
         const std::int64_t end = position + static_cast<std::int64_t>(seconds * rate);
         while (position < end) {
             next += std::chrono::microseconds(static_cast<long>(1e6 * block / rate));
-            std::this_thread::sleep_until(next);
+            if (!fast)
+                std::this_thread::sleep_until(next);
             if (jitterMs > 0) {
                 seed = seed * 1664525u + 1013904223u;
                 std::this_thread::sleep_for(std::chrono::microseconds(static_cast<long>(jitterMs * 1000.0 * (seed >> 8) / 16777216.0)));
@@ -433,6 +435,31 @@ int main(int argc, char** argv) {
         phase("tempo change to 160 bpm", 160, true, false, 8);
         phase("transport stopped, 160 bpm", 160, false, false, 6);
         phase("playing a 4-quarter loop at 120 bpm", 120, true, true, 10);
+    }
+
+    if (mode == "offline") {  // blocks taken as fast as possible: with the host's offline flag the audio must all be there
+        for (const bool offline : {false, true}) {
+            plugin.setNonRealtime(offline);
+            rig.fast = true;
+            rig.out.clear();
+            const std::int64_t start = rig.position;
+            const auto t0 = std::chrono::steady_clock::now();
+            rig.run(6.0, [&](std::int64_t blockStart, int frames, juce::MidiBuffer& midi) {
+                const auto at = [&](double seconds) { return blockStart <= start + static_cast<std::int64_t>(seconds * rate) && start + static_cast<std::int64_t>(seconds * rate) < blockStart + frames; };
+                const auto off = [&](double seconds) { return static_cast<int>(start + static_cast<std::int64_t>(seconds * rate) - blockStart); };
+                if (at(0.5))
+                    midi.addEvent(juce::MidiMessage::noteOn(1, 60, (juce::uint8)100), off(0.5));
+                if (at(5.5))
+                    midi.addEvent(juce::MidiMessage::noteOff(1, 60), off(5.5));
+            });
+            const double took = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+            // A held note should sound from shortly after 0.5 s until 5.5 s: count the frames of 1.0-5.0 s that are silent.
+            std::int64_t silent = 0, total = 0;
+            for (auto i = static_cast<std::int64_t>(1.0 * rate); i < static_cast<std::int64_t>(5.0 * rate) && i < static_cast<std::int64_t>(rig.out.size()); ++i, ++total)
+                silent += rig.out[static_cast<std::size_t>(i)] < 1e-5f;
+            std::printf("host offline flag %s: 6 s rendered in %.2f s; silent frames while the note is held: %.1f%%\n  %s\n", offline ? "ON " : "off", took,
+                        total ? 100.0 * static_cast<double>(silent) / static_cast<double>(total) : 100.0, plugin.statusText().toRawUTF8());
+        }
     }
 
     if (mode == "pedal") {  // a sustain pedal on the keyboard arrives as CC 64: a released note should go on sounding while it is down

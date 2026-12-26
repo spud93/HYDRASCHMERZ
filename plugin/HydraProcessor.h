@@ -58,6 +58,7 @@ public:
     // Emulator pacing figures for diagnostics: slow 1 ms chunks, the slowest one, overruns.
     juce::String pacingText() const;
     // Latency: how far the emulator runs ahead of the host (a global setting).
+    static constexpr int kOfflineWaitMs = 10000;  // the longest an offline render waits for one block
     static constexpr std::array<int, 4> kLatencyFrames = {256, 512, 1024, 2048};  // at 44.1 kHz
     int latencyChoice() const;
     void setLatencyChoice(int choice);
@@ -133,6 +134,7 @@ private:
     std::array<juce::LagrangeInterpolator, 2> resamplers_;
     std::array<std::vector<float>, 2> fifo_;
     int fifoCount_ = 0;
+    std::atomic<bool> offline_{false};  // the host is rendering offline (shown in the status line)
     bool untimed_ = false;
     HostClock hostClock_;  // the host's transport as MIDI clock (audio thread)
     std::vector<float> scratchLeft_, scratchRight_;

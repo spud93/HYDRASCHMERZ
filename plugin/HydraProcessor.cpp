@@ -227,18 +227,24 @@ void HydraProcessor::sendHostClock(hydra::Emulator& emulator, int frames, double
 
 void HydraProcessor::pullAudio(juce::AudioBuffer<float>& buffer, hydra::Emulator& emulator) {
     const int frames = buffer.getNumSamples();
+    // An offline render (bounce, export, freeze) asks for audio faster than the emulator makes it, so it waits for
+    // the audio rather than taking silence for what has not been made yet. Live, a late block is silence.
+    const bool offline = isNonRealtime();
+    offline_.store(offline, std::memory_order_relaxed);
+    const auto read = [&](float* l, float* r, std::size_t n) {
+        return offline ? emulator.readAudioWaiting(l, r, n, kOfflineWaitMs) : emulator.readAudio(l, r, n);
+    };
     float* left = buffer.getWritePointer(0);
     float* right = buffer.getNumChannels() > 1 ? buffer.getWritePointer(1) : scratchRight_.data();
     if (std::abs(ratio_ - 1.0) < 1e-9) {  // 44.1 kHz host: no resampling
-        emulator.readAudio(left, right, static_cast<std::size_t>(frames));
+        read(left, right, static_cast<std::size_t>(frames));
         return;
     }
     const int needed = static_cast<int>(std::ceil(frames * ratio_)) + 2;
     if (needed > static_cast<int>(fifo_[0].size()))
         return;  // a block far larger than announced: skip rather than allocate here
     if (fifoCount_ < needed) {
-        emulator.readAudio(fifo_[0].data() + fifoCount_, fifo_[1].data() + fifoCount_,
-                           static_cast<std::size_t>(needed - fifoCount_));
+        read(fifo_[0].data() + fifoCount_, fifo_[1].data() + fifoCount_, static_cast<std::size_t>(needed - fifoCount_));
         fifoCount_ = needed;
     }
     const int used = resamplers_[0].process(ratio_, fifo_[0].data(), left, frames);
@@ -358,7 +364,7 @@ juce::String HydraProcessor::statusText() const {
         const auto [done, total] = emulator.uploadProgress();
         return "loading patches: " + juce::String(static_cast<int>(done)) + " of " + juce::String(static_cast<int>(total));
     }
-    return juce::String(emulator.status()) + " | latency " +
+    return juce::String(emulator.status()) + (offline_.load(std::memory_order_relaxed) ? " | offline render" : "") + " | latency " +
            juce::String(1000.0 * static_cast<double>(emulator.targetFill()) / hydra::Emulator::kSampleRate, 1) +
            " ms | underruns " + juce::String(static_cast<juce::int64>(emulator.underruns()));
 }

@@ -6,6 +6,9 @@ as the tooltip on the version label. To release: bump the version, add its entry
 
 ## Unreleased
 
+- Offline render (bounce, export, freeze): when the host reports non-realtime, the plugin waits for the emulator's audio instead of
+  returning silence; the top bar shows "offline render". `synctest offline` checks it headless.
+
 - DSP JIT for Apple Silicon (`src/dsp_jit_a64.cpp`, written with oaknut): the DSP cores now run as native AArch64 code instead of through the
   interpreter, bit-exact with it (`tools/dspjittest.cpp` compares the two on random programs). It halves the DSP cores' CPU use on an M1 Pro;
   overall speed is then limited by the main-CPU thread. `HYDRA_DSP_JIT=0` switches it off.

@@ -68,6 +68,9 @@ public:
     // Audio thread: takes up to `frames` stereo samples; returns how many were
     // available (the rest of the buffers is zeroed).
     std::size_t readAudio(float* left, float* right, std::size_t frames);
+    // For an offline render (the host takes audio as fast as it can, not in real time): waits until `frames` are
+    // there instead of returning silence, while the emulator is booting or running (at most `timeoutMs` in all).
+    std::size_t readAudioWaiting(float* left, float* right, std::size_t frames, int timeoutMs);
     std::size_t bufferedFrames() const;
     // Changes the buffered samples while running (any thread). It must exceed
     // the largest pull plus the emulator's jitter (a few milliseconds).

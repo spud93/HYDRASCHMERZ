@@ -284,6 +284,33 @@ std::size_t Emulator::readAudio(float* left, float* right, std::size_t frames) {
     return n;
 }
 
+std::size_t Emulator::readAudioWaiting(float* left, float* right, std::size_t frames, int timeoutMs) {
+    std::size_t done = 0;
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(timeoutMs);
+    for (;;) {
+        const std::uint64_t read = audioRead_.load(std::memory_order_relaxed);
+        const std::size_t available = static_cast<std::size_t>(audioWritten_.load(std::memory_order_acquire) - read);
+        const std::size_t n = std::min(frames - done, available);
+        for (std::size_t i = 0; i < n; ++i) {
+            const std::size_t at = 2 * ((read + i) % kAudioFrames);
+            left[done + i] = audio_[at];
+            right[done + i] = audio_[at + 1];
+        }
+        audioRead_.store(read + n, std::memory_order_release);
+        done += n;
+        if (done == frames)
+            return done;
+        const State state = state_.load(std::memory_order_relaxed);
+        if ((state != State::Running && state != State::Booting) || std::chrono::steady_clock::now() > deadline)
+            break;
+        std::this_thread::sleep_for(std::chrono::microseconds(200));
+    }
+    std::fill(left + done, left + frames, 0.0f);
+    std::fill(right + done, right + frames, 0.0f);
+    underruns_.fetch_add(1, std::memory_order_relaxed);
+    return done;
+}
+
 std::vector<Machine::Config::FlashBlock> Emulator::captureFlash(int timeoutMs) {
     if (!thread_.joinable())
         return {};
