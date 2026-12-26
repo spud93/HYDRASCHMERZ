@@ -46,8 +46,9 @@ only reads it. Nothing from it is copied here. See [License](#license) for the r
   [docs/findings-clock-and-patch-bay.md](docs/findings-clock-and-patch-bay.md).
 - **Latency.** The emulator runs on its own threads, ahead of the host by the latency you pick in the top
   bar (6, 12, 23 or 46 ms; at least one host block plus about 3 ms). Output is resampled from 44.1 kHz to
-  the host rate. The emulator runs at roughly three times real time on a modern desktop, so a busy machine
-  is the usual cause of underruns (the top bar counts them). Firmware code that runs for the first time
+  the host rate. How fast it runs depends on the machine: about three times real time on an x86-64 desktop, and
+  about 1.8 times on an Apple M1 Pro, where the main CPU and panel emulation on one thread are the limit.
+  That thin margin, plus any other load, is the usual cause of underruns (the top bar counts them), so pick a larger latency if it crackles. Firmware code that runs for the first time
   needs a few milliseconds of translation, so the first note after sending a patch can crackle once.
 - **Offline bounce is not supported.** The emulator cannot run faster than real time.
 - **Tested headlessly.** Clock following, MIDI timing, pedals, the library and the window layout were
@@ -60,7 +61,7 @@ Tools on macOS:
 
     brew install cmake ninja boost
 
-Fetch dependencies and build (Apple Silicon uses the DSP interpreter; x86-64 hosts use the DSP JIT):
+Fetch dependencies and build (the DSP cores run through a JIT on both x86-64 and Apple Silicon; `HYDRA_DSP_JIT=0` switches it off):
 
     scripts/fetch-deps.sh
     cmake -S . -B build-release -G Ninja -DCMAKE_BUILD_TYPE=Release

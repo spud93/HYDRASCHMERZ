@@ -55,6 +55,10 @@ add_library(hydra_core STATIC
 # (An x86-64 build on an Apple Silicon Mac, run under Rosetta, names its target in CMAKE_OSX_ARCHITECTURES.)
 if (CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64)$" OR CMAKE_OSX_ARCHITECTURES STREQUAL "x86_64")
     target_sources(hydra_core PRIVATE src/dsp_jit.cpp)
+elseif (CMAKE_SYSTEM_PROCESSOR MATCHES "^(arm64|aarch64|ARM64)$" OR CMAKE_OSX_ARCHITECTURES STREQUAL "arm64")
+    # AArch64 translator, written with oaknut (the assembler Dynarmic's arm64 backend uses, MIT licensed).
+    target_sources(hydra_core PRIVATE src/dsp_jit_a64.cpp)
+    target_link_libraries(hydra_core PRIVATE merry::oaknut)
 endif()
 target_include_directories(hydra_core PUBLIC src)
 target_include_directories(hydra_core SYSTEM PUBLIC ${Boost_INCLUDE_DIRS} ${Boost_INCLUDE_DIR})
@@ -74,6 +78,10 @@ target_compile_options(hydraboot PRIVATE -Wall -Wextra)
 
 add_executable(armdis tools/armdis.cpp)
 target_link_libraries(armdis PRIVATE hydra_core)
+
+add_executable(dspjittest tools/dspjittest.cpp)
+target_link_libraries(dspjittest PRIVATE hydra_core)
+target_compile_options(dspjittest PRIVATE -Wall -Wextra)
 
 add_executable(dsptest tools/dsptest.cpp)
 target_link_libraries(dsptest PRIVATE hydra_core)

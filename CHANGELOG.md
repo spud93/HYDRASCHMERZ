@@ -4,6 +4,12 @@ The version is set once, in `project(... VERSION x.y.z)` in `CMakeLists.txt`; th
 file follow it. Each build also records `git describe` (tag, commits since it, hash, `-dirty` if there were uncommitted changes), shown
 as the tooltip on the version label. To release: bump the version, add its entry here, commit, and tag it `vX.Y.Z`.
 
+## Unreleased
+
+- DSP JIT for Apple Silicon (`src/dsp_jit_a64.cpp`, written with oaknut): the DSP cores now run as native AArch64 code instead of through the
+  interpreter, bit-exact with it (`tools/dspjittest.cpp` compares the two on random programs). It halves the DSP cores' CPU use on an M1 Pro;
+  overall speed is then limited by the main-CPU thread. `HYDRA_DSP_JIT=0` switches it off.
+
 ## 0.2.0
 
 - Renamed to HYDRASCHMERZ; the panel is drawn from the Design artifact (artwork, library panel, top bar, section frames, rails).

@@ -5,7 +5,7 @@
 #include <iterator>
 #include <string_view>
 
-#if defined(__x86_64__)
+#if defined(__x86_64__) || defined(__aarch64__)
 #include "dsp_jit.h"
 #endif
 
@@ -235,7 +235,7 @@ DspCore::DspCore(int id, Host& host, Memory memory) : id_(id), host_(host), mem_
 DspCore::~DspCore() = default;
 
 bool DspCore::jitByDefault() {
-#if defined(__x86_64__)
+#if defined(HYDRA_HAVE_DSP_JIT)
     static const bool enabled = [] {
         const char* setting = std::getenv("HYDRA_DSP_JIT");
         return !setting || std::string_view(setting) != "0";
@@ -247,11 +247,16 @@ bool DspCore::jitByDefault() {
 }
 
 void DspCore::setJit(bool enabled) {
-#if defined(__x86_64__)
-    if (enabled && !jit_)
+#if defined(HYDRA_HAVE_DSP_JIT)
+    if (enabled && !jit_) {
         jit_ = std::make_unique<DspJit>(*this);
-    else if (!enabled)
+#if defined(__aarch64__)
+        if (!jit_->usable())  // no executable memory: interpret
+            jit_.reset();
+#endif
+    } else if (!enabled) {
         jit_.reset();
+    }
 #else
     (void)enabled;
 #endif
@@ -259,7 +264,7 @@ void DspCore::setJit(bool enabled) {
 
 void DspCore::invalidate(std::uint32_t pc) {
     cache_[pc & (kProgramWords - 1)].valid = false;
-#if defined(__x86_64__)
+#if defined(HYDRA_HAVE_DSP_JIT)
     if (jit_)
         jit_->invalidate();
 #endif
@@ -361,7 +366,7 @@ bool DspCore::branchIdle(std::uint32_t target) {
 std::uint64_t DspCore::run(std::uint64_t budget) {
     if (budget == 0 || trapped_)
         return 0;
-#if defined(__x86_64__)
+#if defined(HYDRA_HAVE_DSP_JIT)
     if (jit_)
         return jit_->run(budget);
 #endif

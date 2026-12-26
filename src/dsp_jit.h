@@ -1,5 +1,9 @@
 #pragma once
 
+#if defined(__aarch64__)
+#include "dsp_jit_a64.h"
+#else
+
 #include <array>
 #include <atomic>
 #include <cstdint>
@@ -79,3 +83,5 @@ private:
 };
 
 }  // namespace hydra::dsp
+
+#endif  // __aarch64__

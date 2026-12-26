@@ -10,6 +10,11 @@ namespace hydra::dsp {
 
 class DspJit;
 
+// A translator to native code exists for these hosts (dsp_jit.h, dsp_jit_a64.h).
+#if defined(__x86_64__) || defined(__aarch64__)
+#define HYDRA_HAVE_DSP_JIT 1
+#endif
+
 // The custom DSP used both for the 8 main DSP cores and for the two effects DSPs.
 //
 // Programming model:
@@ -89,8 +94,8 @@ public:
     // accounted for. An idle loop (a backward branch that changes nothing)
     // consumes the rest of the budget at once.
     std::uint64_t run(std::uint64_t instructions);
-    // Compiles the program to x86-64 (see dsp_jit.h) instead of interpreting it;
-    // the default for new cores comes from HYDRA_DSP_JIT (1 unless set to 0).
+    // Compiles the program to native code (see dsp_jit.h) instead of interpreting it;
+    // the default for new cores comes from the environment variable HYDRA_DSP_JIT (on unless set to 0).
     void setJit(bool enabled);
     static bool jitByDefault();
     void raiseInterrupt(int line) { pending_ |= 1u << line; }
@@ -154,7 +159,7 @@ private:
     std::uint64_t idleWrites_ = ~0ull;
     std::array<std::uint32_t, 16> idleRegs_{};
 
-#if defined(__x86_64__)
+#if defined(HYDRA_HAVE_DSP_JIT)
     std::unique_ptr<DspJit> jit_;
 #endif
 };
